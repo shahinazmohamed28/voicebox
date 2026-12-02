@@ -4,6 +4,16 @@ Anonymous academic feedback and complaints platform for universities.
 
 Students rate lecturers and file complaints to the dean without their identity ever being exposed. Feedback rows and complaint rows contain **no student reference at all**; a separate, unlinked table only records *that* a student submitted feedback for a course (to prevent duplicates), never *what* they wrote.
 
+## Screenshots
+
+| Landing | Lecturer dashboard | Dean inbox |
+|---|---|---|
+| ![Landing](docs/screenshots/landing.png) | ![Lecturer dashboard](docs/screenshots/lecturer-dashboard.png) | ![Dean inbox](docs/screenshots/dean-inbox.png) |
+
+| Admin panel | Track a complaint | Mobile |
+|---|---|---|
+| ![Admin panel](docs/screenshots/admin-panel.png) | ![Track a complaint](docs/screenshots/track-complaint.png) | ![Mobile](docs/screenshots/mobile-landing.png) |
+
 ## Live URLs
 
 | Service | URL |
