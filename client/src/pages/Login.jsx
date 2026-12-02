@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
+import { LogoMark } from '../components/Layout';
 
 export default function Login() {
   const { login } = useAuth();
@@ -28,23 +29,37 @@ export default function Login() {
 
   return (
     <div className="auth-wrap">
-      <form className="card auth-card" onSubmit={submit}>
-        <h1>Welcome back</h1>
-        <p className="sub">Log in to your VoiceBox account.</p>
-        {error && <div className="form-error" role="alert">{error}</div>}
-        <label className="field">
-          <span>Email</span>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
-        </label>
-        <label className="field">
-          <span>Password</span>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
-        </label>
-        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
-        <p className="hint" style={{ textAlign: 'center', marginTop: 16 }}>
-          New here? <Link to="/register">Create an account</Link>
-        </p>
-      </form>
+      <div className="auth-split">
+        <aside className="auth-aside">
+          <div>
+            <LogoMark size={44} />
+            <h2>Honest feedback needs a safe place.</h2>
+            <p>VoiceBox keeps every rating and complaint anonymous — by design, not by promise.</p>
+          </div>
+          <ul className="auth-points">
+            <li><span className="tick">✓</span><div><b>Anonymous by design</b><span>No student reference is ever stored with feedback.</span></div></li>
+            <li><span className="tick">✓</span><div><b>Track complaints privately</b><span>Follow the dean's replies with a random code.</span></div></li>
+            <li><span className="tick">✓</span><div><b>Data that improves teaching</b><span>Lecturers get trends, never names.</span></div></li>
+          </ul>
+        </aside>
+        <form className="auth-form" onSubmit={submit}>
+          <h1>Welcome back</h1>
+          <p className="sub">Log in to your VoiceBox account.</p>
+          {error && <div className="form-error" role="alert">{error}</div>}
+          <label className="field">
+            <span>Email</span>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+          </label>
+          <label className="field">
+            <span>Password</span>
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          </label>
+          <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
+          <p className="hint" style={{ textAlign: 'center', marginTop: 18 }}>
+            New here? <Link to="/register">Create an account</Link>
+          </p>
+        </form>
+      </div>
     </div>
   );
 }

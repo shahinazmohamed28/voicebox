@@ -4,6 +4,7 @@ import {
 } from 'recharts';
 import { api } from '../api';
 import Stars from '../components/Stars';
+import { TIP_STYLE, TIP_LABEL_STYLE, TIP_ITEM_STYLE, CURSOR_STYLE, AXIS_TICK, GRID_STROKE, barGradient } from '../components/chartTheme';
 
 const ISSUE_LABELS = {
   explanation_speed: 'Explanation speed',
@@ -12,6 +13,18 @@ const ISSUE_LABELS = {
   organization: 'Organization',
   grading: 'Grading',
 };
+
+function StatCard({ icon, variant, label, children }) {
+  return (
+    <div className="card stat-card hoverable">
+      <div className="stat-head">
+        <span className={`stat-icon${variant ? ` ${variant}` : ''}`}>{icon}</span>
+        <span className="stat-label">{label}</span>
+      </div>
+      <div className="stat">{children}</div>
+    </div>
+  );
+}
 
 export default function LecturerDashboard() {
   const [stats, setStats] = useState(null);
@@ -54,13 +67,16 @@ export default function LecturerDashboard() {
       ) : (
         <>
           <div className="grid cols-4">
-            <div className="card"><div className="stat-label">Responses</div><div className="stat">{stats.byCategory.responses}</div></div>
-            <div className="card"><div className="stat-label">Overall average</div><div className="stat">{stats.byCategory.overall ?? '—'}<small style={{ fontSize: 16, color: 'var(--muted)' }}>/5</small></div></div>
-            <div className="card"><div className="stat-label">Courses rated</div><div className="stat">{stats.byCourse.length}</div></div>
-            <div className="card">
-              <div className="stat-label">Top mentioned issue</div>
-              <div className="stat" style={{ fontSize: 20 }}>{stats.topIssues[0] ? ISSUE_LABELS[stats.topIssues[0].keyword] || stats.topIssues[0].keyword : '—'}</div>
-            </div>
+            <StatCard icon="🗳️" label="Responses">{stats.byCategory.responses}</StatCard>
+            <StatCard icon="⭐" variant="v2" label="Overall average">
+              {stats.byCategory.overall ?? '—'}<small style={{ fontSize: 16, color: 'var(--muted)', fontFamily: 'var(--font-body)' }}>/5</small>
+            </StatCard>
+            <StatCard icon="📚" variant="v3" label="Courses rated">{stats.byCourse.length}</StatCard>
+            <StatCard icon="🔎" variant="v4" label="Top mentioned issue">
+              <span style={{ fontSize: 19 }}>
+                {stats.topIssues[0] ? ISSUE_LABELS[stats.topIssues[0].keyword] || stats.topIssues[0].keyword : '—'}
+              </span>
+            </StatCard>
           </div>
 
           <div className="grid cols-2" style={{ marginTop: 18 }}>
@@ -68,11 +84,12 @@ export default function LecturerDashboard() {
               <h3>Average per category</h3>
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={categoryData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e6e8f2" />
-                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis domain={[0, 5]} tick={{ fontSize: 12 }} />
-                  <Tooltip />
-                  <Bar dataKey="avg" fill="#4f46e5" radius={[6, 6, 0, 0]} name="Average" isAnimationActive={false} />
+                  {barGradient('barGrad')}
+                  <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} vertical={false} />
+                  <XAxis dataKey="name" tick={AXIS_TICK} axisLine={false} tickLine={false} />
+                  <YAxis domain={[0, 5]} tick={AXIS_TICK} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={TIP_STYLE} labelStyle={TIP_LABEL_STYLE} itemStyle={TIP_ITEM_STYLE} cursor={CURSOR_STYLE} />
+                  <Bar dataKey="avg" fill="url(#barGrad)" radius={[8, 8, 0, 0]} name="Average" maxBarSize={52} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -80,12 +97,12 @@ export default function LecturerDashboard() {
               <h3>Semester-over-semester trend</h3>
               <ResponsiveContainer width="100%" height={260}>
                 <LineChart data={stats.bySemester}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e6e8f2" />
-                  <XAxis dataKey="semester" tick={{ fontSize: 12 }} />
-                  <YAxis domain={[0, 5]} tick={{ fontSize: 12 }} />
-                  <Tooltip />
+                  <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} vertical={false} />
+                  <XAxis dataKey="semester" tick={AXIS_TICK} axisLine={false} tickLine={false} />
+                  <YAxis domain={[0, 5]} tick={AXIS_TICK} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={TIP_STYLE} labelStyle={TIP_LABEL_STYLE} itemStyle={TIP_ITEM_STYLE} />
                   <Legend />
-                  <Line type="monotone" dataKey="overall" stroke="#0ea5e9" strokeWidth={2.5} dot={{ r: 4 }} name="Overall average" isAnimationActive={false} />
+                  <Line type="monotone" dataKey="overall" stroke="#06b6d4" strokeWidth={3} dot={{ r: 4, fill: '#06b6d4', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} name="Overall average" isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -113,9 +130,10 @@ export default function LecturerDashboard() {
               <h3>Most-mentioned issues (auto summary)</h3>
               {stats.topIssues.length === 0 && <div className="empty">The weekly job has not computed summaries yet.</div>}
               {stats.topIssues.map((i) => (
-                <p key={i.keyword} style={{ margin: '6px 0' }}>
-                  <strong>{ISSUE_LABELS[i.keyword] || i.keyword}</strong> — mentioned in {i.mentions} comment(s)
-                </p>
+                <div className="comment" key={i.keyword} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong>{ISSUE_LABELS[i.keyword] || i.keyword}</strong>
+                  <span className="badge under_review">{i.mentions} mention(s)</span>
+                </div>
               ))}
             </div>
           </div>

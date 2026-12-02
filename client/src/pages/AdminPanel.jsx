@@ -57,6 +57,18 @@ export default function AdminPanel() {
   };
 
   const lecturers = users.filter((u) => u.role === 'lecturer');
+  const counts = {
+    accounts: users.length,
+    courses: courses.length,
+    lecturers: lecturers.length,
+    students: users.filter((u) => u.role === 'student').length,
+  };
+  const statCards = [
+    ['👥', '', 'Accounts', counts.accounts],
+    ['📚', 'v2', 'Courses', counts.courses],
+    ['🧑‍🏫', 'v3', 'Lecturers', counts.lecturers],
+    ['🎓', 'v4', 'Students', counts.students],
+  ];
 
   return (
     <div className="page">
@@ -64,6 +76,18 @@ export default function AdminPanel() {
       <p className="page-sub">Manage courses, lecturers and accounts. Anonymity is structural: there is nothing here that reveals who wrote feedback or complaints.</p>
       {error && <div className="form-error">{error}</div>}
       {ok && <div className="form-ok">{ok}</div>}
+
+      <div className="grid cols-4" style={{ marginBottom: 18 }}>
+        {statCards.map(([icon, variant, label, value]) => (
+          <div className="card stat-card hoverable" key={label}>
+            <div className="stat-head">
+              <span className={`stat-icon${variant ? ` ${variant}` : ''}`}>{icon}</span>
+              <span className="stat-label">{label}</span>
+            </div>
+            <div className="stat">{value}</div>
+          </div>
+        ))}
+      </div>
 
       <div className="grid cols-3">
         <form className="card" onSubmit={addCourse}>

@@ -1,7 +1,7 @@
 export default function StarRating({ label, value, onChange }) {
   return (
-    <label className="field">
-      <span>{label}</span>
+    <label className="field rating-row">
+      <span className="lbl">{label}</span>
       <span className="star-input" role="radiogroup" aria-label={label}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button

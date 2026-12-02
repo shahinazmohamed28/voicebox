@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
+import { LogoMark } from '../components/Layout';
 
 export default function Register() {
   const { register } = useAuth();
@@ -31,35 +32,49 @@ export default function Register() {
 
   return (
     <div className="auth-wrap">
-      <form className="card auth-card" onSubmit={submit}>
-        <h1>Create your account</h1>
-        <p className="sub">Students and lecturers can self-register. Dean and admin accounts are created by admins.</p>
-        {error && <div className="form-error" role="alert">{error}</div>}
-        <label className="field">
-          <span>Full name</span>
-          <input type="text" value={form.name} onChange={set('name')} required />
-        </label>
-        <label className="field">
-          <span>Email</span>
-          <input type="email" value={form.email} onChange={set('email')} autoComplete="email" required />
-        </label>
-        <label className="field">
-          <span>Password</span>
-          <input type="password" value={form.password} onChange={set('password')} autoComplete="new-password" required />
-          <span className="hint">At least 8 characters, with letters and numbers.</span>
-        </label>
-        <label className="field">
-          <span>I am a</span>
-          <select value={form.role} onChange={set('role')}>
-            <option value="student">Student</option>
-            <option value="lecturer">Lecturer / TA</option>
-          </select>
-        </label>
-        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
-        <p className="hint" style={{ textAlign: 'center', marginTop: 16 }}>
-          Already registered? <Link to="/login">Log in</Link>
-        </p>
-      </form>
+      <div className="auth-split">
+        <aside className="auth-aside">
+          <div>
+            <LogoMark size={44} />
+            <h2>Join your campus on VoiceBox.</h2>
+            <p>Students and lecturers can self-register. Dean and admin accounts are created by admins.</p>
+          </div>
+          <ul className="auth-points">
+            <li><span className="tick">✓</span><div><b>Rate your courses</b><span>Once per course, per semester — always anonymous.</span></div></li>
+            <li><span className="tick">✓</span><div><b>Report serious issues</b><span>Complaints reach the dean, never your lecturer.</span></div></li>
+            <li><span className="tick">✓</span><div><b>Lecturers grow</b><span>Clear dashboards, zero exposure of students.</span></div></li>
+          </ul>
+        </aside>
+        <form className="auth-form" onSubmit={submit}>
+          <h1>Create your account</h1>
+          <p className="sub">It takes less than a minute.</p>
+          {error && <div className="form-error" role="alert">{error}</div>}
+          <label className="field">
+            <span>Full name</span>
+            <input type="text" value={form.name} onChange={set('name')} required />
+          </label>
+          <label className="field">
+            <span>Email</span>
+            <input type="email" value={form.email} onChange={set('email')} autoComplete="email" required />
+          </label>
+          <label className="field">
+            <span>Password</span>
+            <input type="password" value={form.password} onChange={set('password')} autoComplete="new-password" required />
+            <span className="hint">At least 8 characters, with letters and numbers.</span>
+          </label>
+          <label className="field">
+            <span>I am a</span>
+            <select value={form.role} onChange={set('role')}>
+              <option value="student">Student</option>
+              <option value="lecturer">Lecturer / TA</option>
+            </select>
+          </label>
+          <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
+          <p className="hint" style={{ textAlign: 'center', marginTop: 18 }}>
+            Already registered? <Link to="/login">Log in</Link>
+          </p>
+        </form>
+      </div>
     </div>
   );
 }
