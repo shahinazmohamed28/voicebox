@@ -1,0 +1,118 @@
+import { useEffect, useMemo, useState } from 'react';
+import { api } from '../api';
+import StarRating from '../components/StarRating';
+
+const CATEGORIES = [
+  ['overallStars', 'Overall rating'],
+  ['speedStars', 'Explanation speed'],
+  ['clarityStars', 'Clarity of the material'],
+  ['interactionStars', 'Interaction & engagement'],
+  ['organizationStars', 'Organization'],
+];
+
+export default function FeedbackForm() {
+  const [courses, setCourses] = useState([]);
+  const [mine, setMine] = useState([]);
+  const [courseId, setCourseId] = useState('');
+  const [lecturerId, setLecturerId] = useState('');
+  const [ratings, setRatings] = useState({ overallStars: 0, speedStars: 0, clarityStars: 0, interactionStars: 0, organizationStars: 0 });
+  const [comment, setComment] = useState('');
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api('/catalog/courses').then((r) => setCourses(r.data)).catch(() => {});
+    api('/feedback/mine').then((r) => setMine(r.data)).catch(() => {});
+  }, []);
+
+  const course = useMemo(() => courses.find((c) => String(c.id) === String(courseId)), [courses, courseId]);
+  const alreadySubmitted = useMemo(
+    () => mine.some((m) => String(m.course_id) === String(courseId) && String(m.lecturer_id) === String(lecturerId)),
+    [mine, courseId, lecturerId]
+  );
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    const missing = CATEGORIES.some(([k]) => !ratings[k]);
+    if (missing) return setError('Please rate every category');
+    setBusy(true);
+    try {
+      await api('/feedback', {
+        method: 'POST',
+        body: {
+          courseId: Number(courseId),
+          lecturerId: Number(lecturerId),
+          semester: course.semester,
+          ...ratings,
+          comment: comment || null,
+        },
+      });
+      setDone(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (done) {
+    return (
+      <div className="page">
+        <div className="card" style={{ textAlign: 'center', padding: 48 }}>
+          <div style={{ fontSize: 44 }}>✅</div>
+          <h2>Thank you — feedback submitted anonymously</h2>
+          <p style={{ color: 'var(--muted)' }}>
+            Nothing in this submission can be traced back to you. The lecturer sees the rating, never the rater.
+          </p>
+          <button className="btn btn-primary" onClick={() => { setDone(false); setComment(''); setRatings({ overallStars: 0, speedStars: 0, clarityStars: 0, interactionStars: 0, organizationStars: 0 }); setCourseId(''); setLecturerId(''); }}>
+            Rate another course
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page">
+      <h1 className="page-title">Give feedback</h1>
+      <p className="page-sub">Your rating is stored without any link to your identity. You can rate each lecturer/course once per semester.</p>
+      <form className="card" onSubmit={submit}>
+        {error && <div className="form-error" role="alert">{error}</div>}
+        <div className="grid cols-2">
+          <label className="field">
+            <span>Course</span>
+            <select value={courseId} onChange={(e) => { setCourseId(e.target.value); setLecturerId(''); }} required>
+              <option value="">Choose a course…</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>{c.code} — {c.name} ({c.semester})</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Lecturer / TA</span>
+            <select value={lecturerId} onChange={(e) => setLecturerId(e.target.value)} required disabled={!course}>
+              <option value="">Choose…</option>
+              {course?.lecturers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+          </label>
+        </div>
+        {alreadySubmitted && (
+          <div className="form-error">You already submitted feedback for this course and lecturer this semester.</div>
+        )}
+        <div className="grid cols-2">
+          {CATEGORIES.map(([key, label]) => (
+            <StarRating key={key} label={label} value={ratings[key]} onChange={(v) => setRatings((r) => ({ ...r, [key]: v }))} />
+          ))}
+        </div>
+        <label className="field">
+          <span>Comment (optional)</span>
+          <textarea value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} placeholder="What went well? What should improve?" />
+          <span className="hint">Abusive language is rejected automatically. Never include your name.</span>
+        </label>
+        <button className="btn btn-primary" disabled={busy || alreadySubmitted}>{busy ? 'Submitting…' : 'Submit anonymously'}</button>
+      </form>
+    </div>
+  );
+}

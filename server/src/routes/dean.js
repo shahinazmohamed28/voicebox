@@ -1,0 +1,123 @@
+const express = require('express');
+const { body, query } = require('express-validator');
+const db = require('../db');
+const { validate } = require('../middleware/errors');
+const { ApiError, authenticate, requireRole } = require('../middleware/auth');
+const { pushToUser } = require('../ws');
+
+const router = express.Router();
+router.use(authenticate, requireRole('dean'));
+
+// Inbox: paginated, filter by status/category, never exposes student identity.
+router.get(
+  '/complaints',
+  [
+    query('status').optional().isIn(['new', 'under_review', 'resolved']),
+    query('category').optional().isIn(['inappropriate_conduct', 'grading_unfairness', 'discrimination', 'other']),
+    query('page').optional().isInt({ min: 1 }),
+    query('limit').optional().isInt({ min: 1, max: 50 }),
+  ],
+  validate,
+  async (req, res, next) => {
+    try {
+      const page = Number(req.query.page || 1);
+      const limit = Number(req.query.limit || 10);
+      const params = [];
+      let where = 'WHERE 1=1';
+      if (req.query.status) {
+        params.push(req.query.status);
+        where += ` AND c.status = $${params.length}`;
+      }
+      if (req.query.category) {
+        params.push(req.query.category);
+        where += ` AND c.category = $${params.length}`;
+      }
+      const total = await db.query(`SELECT count(*)::int AS n FROM complaints c ${where}`, params);
+      params.push(limit, (page - 1) * limit);
+      const result = await db.query(
+        `SELECT c.id, c.category, c.subject, c.body, c.status, c.escalated, c.attachment_url,
+                c.created_at, c.updated_at,
+                co.code AS course_code, u.name AS lecturer_name
+         FROM complaints c
+         LEFT JOIN courses co ON co.id = c.course_id
+         LEFT JOIN users u ON u.id = c.lecturer_id
+         ${where} ORDER BY c.escalated DESC, c.created_at DESC
+         LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params
+      );
+      res.json({ data: result.rows, page, limit, total: total.rows[0].n });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Dean reply: stores the response, updates status, notifies the student live.
+router.post(
+  '/complaints/:id/respond',
+  [
+    body('message').trim().isLength({ min: 2, max: 4000 }),
+    body('newStatus').isIn(['under_review', 'resolved']),
+  ],
+  validate,
+  async (req, res, next) => {
+    try {
+      const complaintId = Number(req.params.id);
+      const { message, newStatus } = req.body;
+      const owner = await db.withTransaction(async (client) => {
+        const upd = await client.query(
+          `UPDATE complaints SET status = $1, updated_at = now(), escalated = false
+           WHERE id = $2 RETURNING id`,
+          [newStatus, complaintId]
+        );
+        if (upd.rowCount === 0) throw new ApiError(404, 'NOT_FOUND', 'Complaint not found');
+        await client.query(
+          'INSERT INTO complaint_responses (complaint_id, dean_id, message, new_status) VALUES ($1,$2,$3,$4)',
+          [complaintId, req.user.id, message, newStatus]
+        );
+        const ownerRow = await client.query('SELECT student_id FROM complaint_owners WHERE complaint_id = $1', [complaintId]);
+        return ownerRow.rows[0];
+      });
+      if (owner) {
+        const notif = await db.query(
+          `INSERT INTO notifications (user_id, type, payload) VALUES ($1, 'complaint_reply', $2) RETURNING id, created_at`,
+          [owner.student_id, JSON.stringify({ complaintId, status: newStatus })]
+        );
+        pushToUser(owner.student_id, {
+          type: 'complaint_reply',
+          complaintId,
+          status: newStatus,
+          notificationId: notif.rows[0].id,
+        });
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Dean analytics: categories, most-complained lecturers, trend over time.
+router.get('/stats', async (req, res, next) => {
+  try {
+    const byCategory = await db.query(
+      'SELECT category, count(*)::int AS n FROM complaints GROUP BY category ORDER BY n DESC'
+    );
+    const byLecturer = await db.query(
+      `SELECT u.name, count(*)::int AS n FROM complaints c JOIN users u ON u.id = c.lecturer_id
+       GROUP BY u.name ORDER BY n DESC LIMIT 5`
+    );
+    const overTime = await db.query(
+      `SELECT to_char(date_trunc('week', created_at), 'YYYY-MM-DD') AS week, count(*)::int AS n
+       FROM complaints GROUP BY 1 ORDER BY 1`
+    );
+    const byStatus = await db.query(
+      'SELECT status, count(*)::int AS n FROM complaints GROUP BY status'
+    );
+    res.json({ byCategory: byCategory.rows, byLecturer: byLecturer.rows, overTime: overTime.rows, byStatus: byStatus.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;

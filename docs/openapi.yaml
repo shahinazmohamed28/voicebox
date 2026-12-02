@@ -1,0 +1,278 @@
+openapi: 3.0.3
+info:
+  title: VoiceBox API
+  version: 1.0.0
+  description: |
+    Anonymous academic feedback and complaints platform.
+    All endpoints are versioned under /api/v1. Errors share one shape:
+    `{ "error": { "code": "STRING", "message": "STRING" } }`.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local development
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a student or lecturer account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 80 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, description: letters + numbers }
+                role: { type: string, enum: [student, lecturer], default: student }
+      responses:
+        '201': { description: Created; returns user + accessToken, sets refresh cookie }
+        '409': { description: Email already registered }
+        '422': { description: Validation failed }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: Returns user + accessToken, sets refresh cookie }
+        '401': { description: Wrong credentials }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate the refresh cookie and mint a new access token
+      responses:
+        '200': { description: New accessToken; old refresh token revoked }
+        '401': { description: Refresh token invalid/expired }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current refresh token
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Logged out }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: The authenticated user }
+  /catalog/courses:
+    get:
+      tags: [Catalog]
+      summary: List courses with their lecturers
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: semester, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Courses with nested lecturer arrays }
+  /feedback:
+    post:
+      tags: [Feedback]
+      summary: Submit anonymous feedback (student only)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courseId, lecturerId, semester, overallStars, speedStars, clarityStars, interactionStars, organizationStars]
+              properties:
+                courseId: { type: integer }
+                lecturerId: { type: integer }
+                semester: { type: string, example: Fall 2026 }
+                overallStars: { type: integer, minimum: 1, maximum: 5 }
+                speedStars: { type: integer, minimum: 1, maximum: 5 }
+                clarityStars: { type: integer, minimum: 1, maximum: 5 }
+                interactionStars: { type: integer, minimum: 1, maximum: 5 }
+                organizationStars: { type: integer, minimum: 1, maximum: 5 }
+                comment: { type: string, maxLength: 2000 }
+      responses:
+        '201': { description: Stored anonymously }
+        '409': { description: Duplicate for this course/lecturer/semester }
+        '422': { description: Validation, profanity, or lecturer not assigned to course }
+        '429': { description: Daily feedback cap reached }
+  /feedback/mine:
+    get:
+      tags: [Feedback]
+      summary: Which course/lecturer pairs the student already rated (no content)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: List of {lecturer_id, course_id, semester} }
+  /feedback/received:
+    get:
+      tags: [Feedback]
+      summary: Own feedback, paginated and filterable (lecturer only)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: courseId, in: query, schema: { type: integer } }
+        - { name: semester, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, default: 10, maximum: 50 } }
+      responses:
+        '200': { description: "{ data, page, limit, total }" }
+        '403': { description: Not a lecturer }
+  /feedback/stats:
+    get:
+      tags: [Feedback]
+      summary: Dashboard aggregates (lecturer only)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: byCategory + bySemester + byCourse + topIssues }
+  /complaints:
+    post:
+      tags: [Complaints]
+      summary: File an anonymous complaint to the dean (student only)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [category, subject, body]
+              properties:
+                category: { type: string, enum: [inappropriate_conduct, grading_unfairness, discrimination, other] }
+                subject: { type: string, minLength: 4, maxLength: 140 }
+                body: { type: string, minLength: 10, maxLength: 4000 }
+                courseId: { type: integer }
+                lecturerId: { type: integer }
+                evidence: { type: string, format: binary, description: optional PNG/JPEG/WebP/PDF up to 5MB }
+      responses:
+        '201':
+          description: |
+            Created. `trackingCode` is returned ONCE and stored only as a SHA-256 hash.
+        '422': { description: Validation or profanity }
+  /complaints/track/{code}:
+    get:
+      tags: [Complaints]
+      summary: Track a complaint by its code (public, no login)
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string, example: VB-DEMO1234 } }
+      responses:
+        '200': { description: Status + dean replies; never any identity }
+        '404': { description: Unknown code }
+  /complaints/mine:
+    get:
+      tags: [Complaints]
+      summary: The student's own complaints (status list)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Own complaints }
+  /dean/complaints:
+    get:
+      tags: [Dean]
+      summary: Complaints inbox, paginated/filterable (dean only)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [new, under_review, resolved] } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, default: 10, maximum: 50 } }
+      responses:
+        '200': { description: "{ data, page, limit, total }" }
+        '403': { description: Not the dean }
+  /dean/complaints/{id}/respond:
+    post:
+      tags: [Dean]
+      summary: Reply to a complaint and set its status (dean only)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message, newStatus]
+              properties:
+                message: { type: string }
+                newStatus: { type: string, enum: [under_review, resolved] }
+      responses:
+        '200': { description: Reply stored; student notified (DB + WebSocket) }
+  /dean/stats:
+    get:
+      tags: [Dean]
+      summary: Complaint analytics (dean only)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: byCategory + byLecturer + overTime + byStatus }
+  /admin/courses:
+    post:
+      tags: [Admin]
+      summary: Create a course (admin only)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Created }
+        '409': { description: Code exists }
+  /admin/courses/{id}/lecturers:
+    post:
+      tags: [Admin]
+      summary: Assign a lecturer to a course (admin only)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Assigned (idempotent) }
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: List accounts (admin only)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: role, in: query, schema: { type: string, enum: [student, lecturer, dean, admin] } }
+      responses:
+        '200': { description: Users (never includes password hashes) }
+    post:
+      tags: [Admin]
+      summary: Create an account of any role (admin only)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Created }
+  /admin/users/{id}:
+    delete:
+      tags: [Admin]
+      summary: Delete an account (admin only, cannot delete self)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Deleted }
+  /admin/feedback/{id}:
+    delete:
+      tags: [Admin]
+      summary: Remove abusive feedback (admin only)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Deleted }
+        '404': { description: Not found }
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: My notifications
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Latest 50 }
+  /notifications/{id}/read:
+    post:
+      tags: [Notifications]
+      summary: Mark one notification read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Updated }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
