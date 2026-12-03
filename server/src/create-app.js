@@ -64,6 +64,27 @@ function createApp() {
     }
   });
 
+  // Diagnostic endpoint: proves the function runs and says which production
+  // variables exist (booleans only, never values) when the app cannot boot.
+  app.get('/api/diag', (req, res) => {
+    res.json({
+      ok: true,
+      where: 'diag',
+      node: process.version,
+      onVercel: Boolean(process.env.VERCEL),
+      nodeEnv: process.env.NODE_ENV || null,
+      env: {
+        DATABASE_URL: Boolean(process.env.DATABASE_URL),
+        JWT_ACCESS_SECRET: Boolean(process.env.JWT_ACCESS_SECRET),
+        JWT_REFRESH_SECRET: Boolean(process.env.JWT_REFRESH_SECRET),
+        CLIENT_URL: Boolean(process.env.CLIENT_URL),
+        CRON_SECRET: Boolean(process.env.CRON_SECRET),
+      },
+      framework: app.locals.framework || null,
+      time: new Date().toISOString(),
+    });
+  });
+
   // Interactive API reference, generated from docs/openapi.yaml.
   let openapiSpec = null;
   try {
