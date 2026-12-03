@@ -24,6 +24,10 @@ function describeInitError(err) {
 }
 
 function init() {
+  // Vercel's Express preset only recognises an entrypoint that imports express
+  // itself; importing it through create-app is not enough for its detector.
+  const express = require('express');
+  const expressVersion = require('express/package.json').version;
   const http = require('http');
   const jwt = require('jsonwebtoken');
   const { WebSocketServer } = require('ws');
@@ -35,6 +39,8 @@ function init() {
   const { startJobs } = require('./jobs');
 
   const app = createApp();
+  app.locals.framework = `express ${expressVersion}`;
+  app.locals.expressPresent = typeof express === 'function';
   let server = null;
 
   // The notification socket needs a real listening server, so it is skipped on
