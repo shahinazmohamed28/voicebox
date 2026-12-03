@@ -1,5 +1,5 @@
 // Builds the HTTP server: the Express app plus the /ws notification socket.
-// Used by src/index.js (a long-running process) and by api/index.js (Vercel).
+// Used by src/index.js, both as a long-running process and as the Vercel entry.
 const http = require('http');
 const jwt = require('jsonwebtoken');
 const { WebSocketServer } = require('ws');

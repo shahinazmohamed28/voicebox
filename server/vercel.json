@@ -1,5 +1,4 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }],
   "crons": [
     { "path": "/api/v1/internal/cron/digest", "schedule": "0 6 * * *" },
     { "path": "/api/v1/internal/cron/escalate", "schedule": "30 6 * * *" }
