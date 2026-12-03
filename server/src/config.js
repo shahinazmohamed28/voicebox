@@ -1,7 +1,21 @@
 require('dotenv').config();
 
+const env = process.env.NODE_ENV || 'development';
+const isProduction = env === 'production';
+
+// Production must be configured, never guessed: a hard-coded fallback would let
+// a deployment sign real tokens with a secret that is public in the repository.
+const REQUIRED_IN_PRODUCTION = ['DATABASE_URL', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'CLIENT_URL'];
+if (isProduction) {
+  const missing = REQUIRED_IN_PRODUCTION.filter((key) => !process.env[key]);
+  if (missing.length > 0) {
+    throw new Error(`Refusing to start in production without: ${missing.join(', ')}`);
+  }
+}
+
 const config = {
-  env: process.env.NODE_ENV || 'development',
+  env,
+  isProduction,
   port: Number(process.env.PORT || 4000),
   databaseUrl:
     process.env.NODE_ENV === 'test'
@@ -22,6 +36,9 @@ const config = {
   },
   cloudinaryUrl: process.env.CLOUDINARY_URL || '',
   dailyFeedbackCap: 10, // max feedback submissions per student per day
+  // A lecturer sees no averages and no comments until this many responses exist,
+  // so a single student can never be identified by their own submission.
+  minFeedbackResponses: 5,
   staleComplaintDays: 7,
 };
 

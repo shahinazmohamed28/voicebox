@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { api } from '../api';
+import { useI18n } from '../i18n';
 
 export default function TrackComplaint() {
+  const { t, statusLabel } = useI18n();
   const [code, setCode] = useState('');
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -24,31 +26,31 @@ export default function TrackComplaint() {
 
   return (
     <div className="page" style={{ maxWidth: 680 }}>
-      <h1 className="page-title">Track a complaint</h1>
-      <p className="page-sub">Enter the tracking code you received when you filed the complaint. No login needed.</p>
+      <h1 className="page-title">{t('Track a complaint')}</h1>
+      <p className="page-sub">{t('Enter the tracking code you received when you filed the complaint. No login needed.')}</p>
       <form className="card" onSubmit={submit}>
         {error && <div className="form-error" role="alert">{error}</div>}
         <label className="field">
-          <span>Tracking code</span>
+          <span>{t('Tracking code')}</span>
           <input type="text" value={code} onChange={(e) => setCode(e.target.value)} placeholder="VB-XXXXXXXX" required />
         </label>
-        <button className="btn btn-primary" disabled={busy}>{busy ? 'Checking…' : 'Check status'}</button>
+        <button className="btn btn-primary" disabled={busy}>{busy ? t('Checking…') : t('Check status')}</button>
       </form>
 
       {result && (
         <div className="card" style={{ marginTop: 20 }}>
           <h3>{result.complaint.subject}</h3>
           <p>
-            <span className={`badge ${result.complaint.status}`}>{result.complaint.status.replace('_', ' ')}</span>
-            <span className="hint" style={{ marginLeft: 10 }}>Filed {new Date(result.complaint.created_at).toLocaleString()}</span>
+            <span className={`badge ${result.complaint.status}`}>{statusLabel(result.complaint.status)}</span>
+            <span className="hint" style={{ marginInlineStart: 10 }}>{t('Filed')} {new Date(result.complaint.created_at).toLocaleString()}</span>
           </p>
-          <h3>Dean replies</h3>
-          {result.responses.length === 0 && <div className="empty">No replies yet — check back later.</div>}
+          <h3>{t('Dean replies')}</h3>
+          {result.responses.length === 0 && <div className="empty">{t('No replies yet — check back later.')}</div>}
           {result.responses.map((r, i) => (
             <div className="comment" key={i}>
               {r.message}
               <div className="meta">
-                Status set to <strong>{r.new_status.replace('_', ' ')}</strong> · {new Date(r.created_at).toLocaleString()}
+                {t('Status set to')} <strong>{statusLabel(r.new_status)}</strong> · {new Date(r.created_at).toLocaleString()}
               </div>
             </div>
           ))}

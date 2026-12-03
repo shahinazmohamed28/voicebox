@@ -1,19 +1,36 @@
 openapi: 3.0.3
 info:
   title: VoiceBox API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Anonymous academic feedback and complaints platform.
     All endpoints are versioned under /api/v1. Errors share one shape:
     `{ "error": { "code": "STRING", "message": "STRING" } }`.
+
+    Anonymity rules the API enforces:
+    - feedback and complaint rows carry no student reference;
+    - feedback timestamps are day-precise (migration 002);
+    - a lecturer sees aggregates and comments only at five responses or more;
+    - uploaded evidence is stripped of EXIF/GPS before storage.
 servers:
   - url: http://localhost:4000/api/v1
     description: Local development
+  - url: https://voicebox-api.onrender.com/api/v1
+    description: Production (Render)
+tags:
+  - name: Auth
+  - name: Catalog
+  - name: Feedback
+  - name: Complaints
+  - name: Dean
+  - name: Admin
+  - name: Notifications
 paths:
   /auth/register:
     post:
       tags: [Auth]
-      summary: Register a student or lecturer account
+      summary: Register a student account
+      description: Students only. Lecturer, dean and admin accounts are provisioned by an administrator. The account starts unverified and an activation email is sent.
       requestBody:
         required: true
         content:
@@ -25,11 +42,11 @@ paths:
                 name: { type: string, minLength: 2, maxLength: 80 }
                 email: { type: string, format: email }
                 password: { type: string, minLength: 8, description: letters + numbers }
-                role: { type: string, enum: [student, lecturer], default: student }
       responses:
-        '201': { description: Created; returns user + accessToken, sets refresh cookie }
+        '201':
+          description: Created; returns user (email_verified=false), accessToken, sets the refresh cookie, and reports whether the activation email went out
         '409': { description: Email already registered }
-        '422': { description: Validation failed }
+        '422': { description: Validation failed, including any role other than student }
   /auth/login:
     post:
       tags: [Auth]
@@ -53,21 +70,44 @@ paths:
       summary: Rotate the refresh cookie and mint a new access token
       responses:
         '200': { description: New accessToken; old refresh token revoked }
-        '401': { description: Refresh token invalid/expired }
+        '401': { description: Refresh token invalid or expired }
   /auth/logout:
     post:
       tags: [Auth]
       summary: Revoke the current refresh token
+      description: Deliberately unauthenticated so an expired access token can still close the session.
+      responses:
+        '200': { description: Cookie cleared and refresh token revoked }
+  /auth/verify-email:
+    post:
+      tags: [Auth]
+      summary: Consume an activation link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '200': { description: Email marked verified (single use, 24 hour expiry) }
+        '400': { description: Invalid, already used, or expired token }
+  /auth/resend-verification:
+    post:
+      tags: [Auth]
+      summary: Send a fresh activation email to the signed-in user
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: Logged out }
+        '200': { description: New activation link created and mailed }
   /auth/me:
     get:
       tags: [Auth]
       summary: Current user profile
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: The authenticated user }
+        '200': { description: The authenticated user, including email_verified }
   /catalog/courses:
     get:
       tags: [Catalog]
@@ -99,7 +139,7 @@ paths:
                 clarityStars: { type: integer, minimum: 1, maximum: 5 }
                 interactionStars: { type: integer, minimum: 1, maximum: 5 }
                 organizationStars: { type: integer, minimum: 1, maximum: 5 }
-                comment: { type: string, maxLength: 2000 }
+                comment: { type: string, maxLength: 2000, description: stored as plain text; markup stripped }
       responses:
         '201': { description: Stored anonymously }
         '409': { description: Duplicate for this course/lecturer/semester }
@@ -111,11 +151,12 @@ paths:
       summary: Which course/lecturer pairs the student already rated (no content)
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: List of {lecturer_id, course_id, semester} }
+        '200': { description: List of lecturer_id, course_id, semester }
   /feedback/received:
     get:
       tags: [Feedback]
       summary: Own feedback, paginated and filterable (lecturer only)
+      description: Locked below five responses — the response then carries locked=true and no rows.
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: courseId, in: query, schema: { type: integer } }
@@ -123,15 +164,16 @@ paths:
         - { name: page, in: query, schema: { type: integer, default: 1 } }
         - { name: limit, in: query, schema: { type: integer, default: 10, maximum: 50 } }
       responses:
-        '200': { description: "{ data, page, limit, total }" }
+        '200': { description: 'data, page, limit, total, locked, minResponses' }
         '403': { description: Not a lecturer }
   /feedback/stats:
     get:
       tags: [Feedback]
       summary: Dashboard aggregates (lecturer only)
+      description: Locked below five responses — the response then carries locked=true, the response count and no averages.
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: byCategory + bySemester + byCourse + topIssues }
+        '200': { description: locked, minResponses, responses, byCategory, bySemester, byCourse, topIssues }
   /complaints:
     post:
       tags: [Complaints]
@@ -150,21 +192,21 @@ paths:
                 body: { type: string, minLength: 10, maxLength: 4000 }
                 courseId: { type: integer }
                 lecturerId: { type: integer }
-                evidence: { type: string, format: binary, description: optional PNG/JPEG/WebP/PDF up to 5MB }
+                evidence: { type: string, format: binary, description: optional PNG/JPEG/WebP/PDF up to 5MB; metadata stripped }
       responses:
-        '201':
-          description: |
-            Created. `trackingCode` is returned ONCE and stored only as a SHA-256 hash.
+        '201': { description: Created; trackingCode is returned once and stored only as a SHA-256 hash }
         '422': { description: Validation or profanity }
   /complaints/track/{code}:
     get:
       tags: [Complaints]
       summary: Track a complaint by its code (public, no login)
+      description: Rate limited to 30 attempts per 15 minutes per IP.
       parameters:
         - { name: code, in: path, required: true, schema: { type: string, example: VB-DEMO1234 } }
       responses:
-        '200': { description: Status + dean replies; never any identity }
+        '200': { description: Status and dean replies; never any identity }
         '404': { description: Unknown code }
+        '429': { description: Too many attempts }
   /complaints/mine:
     get:
       tags: [Complaints]
@@ -183,7 +225,7 @@ paths:
         - { name: page, in: query, schema: { type: integer, default: 1 } }
         - { name: limit, in: query, schema: { type: integer, default: 10, maximum: 50 } }
       responses:
-        '200': { description: "{ data, page, limit, total }" }
+        '200': { description: 'data, page, limit, total' }
         '403': { description: Not the dean }
   /dean/complaints/{id}/respond:
     post:
@@ -203,14 +245,14 @@ paths:
                 message: { type: string }
                 newStatus: { type: string, enum: [under_review, resolved] }
       responses:
-        '200': { description: Reply stored; student notified (DB + WebSocket) }
+        '200': { description: Reply stored; student notified (database + WebSocket) }
   /dean/stats:
     get:
       tags: [Dean]
       summary: Complaint analytics (dean only)
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: byCategory + byLecturer + overTime + byStatus }
+        '200': { description: byCategory, byLecturer, overTime, byStatus }
   /admin/courses:
     post:
       tags: [Admin]
@@ -234,7 +276,7 @@ paths:
       parameters:
         - { name: role, in: query, schema: { type: string, enum: [student, lecturer, dean, admin] } }
       responses:
-        '200': { description: Users (never includes password hashes) }
+        '200': { description: Users, never password hashes }
     post:
       tags: [Admin]
       summary: Create an account of any role (admin only)

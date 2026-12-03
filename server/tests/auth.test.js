@@ -63,4 +63,46 @@ describe('health & auth', () => {
     const reuse = await agent().post('/api/v1/auth/refresh').set('Cookie', first.cookies);
     expect(reuse.status).toBe(401);
   });
+
+  test('9. logout works without a valid access token (expired session can still close)', async () => {
+    const res = await agent().post('/api/v1/auth/logout');
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+  });
+
+  test('10. lecturer self-registration is refused; admins provision staff accounts', async () => {
+    const res = await agent().post('/api/v1/auth/register').send({
+      name: 'Fake Lecturer', email: 'lect@voicebox.dev', password, role: 'lecturer',
+    });
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('VALIDATION_FAILED');
+  });
+
+  test('11. registration creates an unverified account and a working activation link', async () => {
+    const registered = await agent().post('/api/v1/auth/register').send({
+      name: 'New Student', email: 'verify@voicebox.dev', password,
+    });
+    expect(registered.status).toBe(201);
+    expect(registered.body.user.email_verified).toBe(false);
+    expect(registered.body.devVerifyUrl).toMatch(/verify-email\?token=/);
+
+    const token = new URL(registered.body.devVerifyUrl).searchParams.get('token');
+    const verified = await agent().post('/api/v1/auth/verify-email').send({ token });
+    expect(verified.status).toBe(200);
+
+    const me = await agent()
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${registered.body.accessToken}`);
+    expect(me.body.user.email_verified).toBe(true);
+
+    // single use: the same link cannot be replayed
+    const replay = await agent().post('/api/v1/auth/verify-email').send({ token });
+    expect(replay.status).toBe(400);
+  });
+
+  test('12. a bogus activation token is rejected', async () => {
+    const res = await agent().post('/api/v1/auth/verify-email').send({ token: 'not-a-real-token' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VERIFY_INVALID');
+  });
 });

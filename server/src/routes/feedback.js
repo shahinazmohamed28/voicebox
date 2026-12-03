@@ -5,11 +5,20 @@ const config = require('../config');
 const { validate } = require('../middleware/errors');
 const { ApiError, authenticate, requireRole } = require('../middleware/auth');
 const { findProfanity } = require('../utils/profanity');
+const { sanitizeText } = require('../utils/sanitize');
 
 const router = express.Router();
 router.use(authenticate);
 
 const starFields = ['overallStars', 'speedStars', 'clarityStars', 'interactionStars', 'organizationStars'];
+
+// Postgres unique-violation code: the duplicate check and the insert are two
+// statements, so a double submit can still race past the check.
+const UNIQUE_VIOLATION = '23505';
+
+// Lecturers see aggregates and comments only once this many responses exist.
+// Below it, one student's answer would be the whole "average".
+const MIN_RESPONSES = config.minFeedbackResponses;
 
 /**
  * Submit anonymous feedback.
@@ -29,7 +38,9 @@ router.post(
   validate,
   async (req, res, next) => {
     try {
-      const { courseId, lecturerId, semester, comment } = req.body;
+      const { courseId, lecturerId, semester } = req.body;
+      // Stored as plain text: markup and control characters never reach the database.
+      const comment = sanitizeText(req.body.comment, { maxLength: 2000 });
       const profanity = findProfanity(comment);
       if (profanity) throw new ApiError(422, 'PROFANITY', 'Your comment contains inappropriate language');
 
@@ -42,7 +53,7 @@ router.post(
       // Daily abuse cap: counted on submissions, never stored with the feedback itself
       const today = await db.query(
         `SELECT count(*)::int AS n FROM feedback_submissions
-         WHERE student_id = $1 AND created_at > now() - interval '1 day'`,
+         WHERE student_id = $1 AND created_at >= CURRENT_DATE`,
         [req.user.id]
       );
       if (today.rows[0].n >= config.dailyFeedbackCap) {
@@ -60,7 +71,7 @@ router.post(
              clarity_stars, interaction_stars, organization_stars, comment)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
           [courseId, lecturerId, semester, req.body.overallStars, req.body.speedStars,
-           req.body.clarityStars, req.body.interactionStars, req.body.organizationStars, comment || null]
+           req.body.clarityStars, req.body.interactionStars, req.body.organizationStars, comment]
         );
         await client.query(
           'INSERT INTO feedback_submissions (student_id, lecturer_id, course_id, semester) VALUES ($1,$2,$3,$4)',
@@ -69,6 +80,9 @@ router.post(
       });
       res.status(201).json({ ok: true });
     } catch (err) {
+      if (err.code === UNIQUE_VIOLATION) {
+        return next(new ApiError(409, 'DUPLICATE', 'You already submitted feedback for this course and lecturer'));
+      }
       next(err);
     }
   }
@@ -89,6 +103,7 @@ router.get('/mine', requireRole('student'), async (req, res, next) => {
 });
 
 // Lecturer view: own feedback only, paginated + filterable.
+// Locked until the filtered set holds MIN_RESPONSES rows.
 router.get(
   '/received',
   requireRole('lecturer'),
@@ -114,16 +129,34 @@ router.get(
         where += ` AND f.semester = $${params.length}`;
       }
       const total = await db.query(`SELECT count(*)::int AS n FROM feedback f ${where}`, params);
+      const totalResponses = total.rows[0].n;
+      if (totalResponses < MIN_RESPONSES) {
+        return res.json({
+          data: [],
+          page,
+          limit,
+          total: totalResponses,
+          locked: true,
+          minResponses: MIN_RESPONSES,
+        });
+      }
       params.push(limit, (page - 1) * limit);
       const result = await db.query(
         `SELECT f.id, f.course_id, c.code AS course_code, c.name AS course_name, f.semester,
                 f.overall_stars, f.speed_stars, f.clarity_stars, f.interaction_stars,
                 f.organization_stars, f.comment, f.created_at
          FROM feedback f JOIN courses c ON c.id = f.course_id
-         ${where} ORDER BY f.created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
+         ${where} ORDER BY f.created_at DESC, f.id DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
         params
       );
-      res.json({ data: result.rows, page, limit, total: total.rows[0].n });
+      res.json({
+        data: result.rows,
+        page,
+        limit,
+        total: totalResponses,
+        locked: false,
+        minResponses: MIN_RESPONSES,
+      });
     } catch (err) {
       next(err);
     }
@@ -131,8 +164,17 @@ router.get(
 );
 
 // Lecturer dashboard aggregates: per-category averages + semester comparison.
+// Locked below MIN_RESPONSES so no single response can be read back.
 router.get('/stats', requireRole('lecturer'), async (req, res, next) => {
   try {
+    const counted = await db.query(
+      'SELECT count(*)::int AS n FROM feedback WHERE lecturer_id = $1',
+      [req.user.id]
+    );
+    const responses = counted.rows[0].n;
+    if (responses < MIN_RESPONSES) {
+      return res.json({ locked: true, minResponses: MIN_RESPONSES, responses });
+    }
     const byCategory = await db.query(
       `SELECT round(avg(overall_stars), 2) AS overall, round(avg(speed_stars), 2) AS speed,
               round(avg(clarity_stars), 2) AS clarity, round(avg(interaction_stars), 2) AS interaction,
@@ -157,6 +199,9 @@ router.get('/stats', requireRole('lecturer'), async (req, res, next) => {
       [req.user.id]
     );
     res.json({
+      locked: false,
+      minResponses: MIN_RESPONSES,
+      responses,
       byCategory: byCategory.rows[0],
       bySemester: bySemester.rows,
       byCourse: byCourse.rows,

@@ -30,8 +30,8 @@ export function AuthProvider({ children }) {
     return data.user;
   }, []);
 
-  const register = useCallback(async (name, email, password, role) => {
-    const data = await api('/auth/register', { method: 'POST', body: { name, email, password, role } });
+  const register = useCallback(async (name, email, password) => {
+    const data = await api('/auth/register', { method: 'POST', body: { name, email, password } });
     setAccessToken(data.accessToken);
     setUser(data.user);
     return data.user;

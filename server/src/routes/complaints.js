@@ -1,11 +1,14 @@
 const express = require('express');
 const multer = require('multer');
+const rateLimit = require('express-rate-limit');
 const { body } = require('express-validator');
 const db = require('../db');
 const config = require('../config');
 const { validate } = require('../middleware/errors');
 const { ApiError, authenticate, requireRole } = require('../middleware/auth');
 const { findProfanity } = require('../utils/profanity');
+const { sanitizeText } = require('../utils/sanitize');
+const { stripImageMetadata } = require('../utils/imageMeta');
 const { generateTrackingCode, hashTrackingCode } = require('../utils/tokens');
 const { pushToUser } = require('../ws');
 
@@ -17,6 +20,17 @@ const upload = multer({
     const ok = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'].includes(file.mimetype);
     cb(ok ? null : new ApiError(422, 'BAD_FILE', 'Only PNG/JPEG/WebP images or PDFs are allowed'), ok);
   },
+});
+
+// A tracking code is the only thing protecting a complaint thread, so guesses
+// are rate limited per IP instead of being answered as fast as they arrive.
+const trackLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  skip: () => config.env === 'test',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many tracking attempts, try again later' } },
 });
 
 async function uploadEvidence(buffer, mimetype) {
@@ -52,11 +66,19 @@ router.post(
   validate,
   async (req, res, next) => {
     try {
-      const { category, subject, body: text, courseId, lecturerId } = req.body;
+      const { category, courseId, lecturerId } = req.body;
+      // Stored as plain text: markup and control characters never reach the database.
+      const subject = sanitizeText(req.body.subject, { maxLength: 140, keepNewlines: false });
+      const text = sanitizeText(req.body.body, { maxLength: 4000 });
+      if (!subject || !text) throw new ApiError(422, 'VALIDATION_FAILED', 'Subject and message are required');
       const bad = findProfanity(subject) || findProfanity(text);
       if (bad) throw new ApiError(422, 'PROFANITY', 'Your complaint contains inappropriate language');
 
-      const attachmentUrl = req.file ? await uploadEvidence(req.file.buffer, req.file.mimetype) : null;
+      // Strip EXIF/GPS before the bytes leave the server.
+      const evidence = req.file
+        ? { buffer: stripImageMetadata(req.file.buffer, req.file.mimetype), mimetype: req.file.mimetype }
+        : null;
+      const attachmentUrl = evidence ? await uploadEvidence(evidence.buffer, evidence.mimetype) : null;
 
       const code = generateTrackingCode();
       const created = await db.withTransaction(async (client) => {
@@ -81,7 +103,7 @@ router.post(
  * Public status check by tracking code. No login needed - knowing the code is
  * the proof of ownership. Returns status and dean replies, never identities.
  */
-router.get('/track/:code', async (req, res, next) => {
+router.get('/track/:code', trackLimiter, async (req, res, next) => {
   try {
     const result = await db.query(
       `SELECT c.id, c.category, c.subject, c.status, c.created_at, c.updated_at

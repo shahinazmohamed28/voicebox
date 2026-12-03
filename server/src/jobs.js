@@ -2,6 +2,7 @@ const cron = require('node-cron');
 const nodemailer = require('nodemailer');
 const db = require('./db');
 const config = require('./config');
+const logger = require('./logger');
 const { summarizeComments } = require('./utils/issues');
 const { pushToUser } = require('./ws');
 
@@ -17,7 +18,7 @@ function mailer() {
 async function sendMail(to, subject, text) {
   const transport = mailer();
   if (!transport) {
-    console.log(`[jobs] email skipped (no SMTP configured): "${subject}" -> ${to}`);
+    logger.info({ to, subject }, 'email skipped (no provider configured)');
     return;
   }
   await transport.sendMail({ from: config.smtp.from, to, subject, text });
@@ -45,7 +46,7 @@ async function computeIssueSummaries() {
       }
     }
   }
-  console.log('[jobs] issue summaries updated');
+  logger.info('issue summaries updated');
 }
 
 /** Weekly digest email to each lecturer with their current averages. */
@@ -53,7 +54,9 @@ async function sendWeeklyDigests() {
   const rows = await db.query(
     `SELECT u.email, u.name, round(avg(f.overall_stars), 2) AS overall, count(*)::int AS n
      FROM users u LEFT JOIN feedback f ON f.lecturer_id = u.id
-     WHERE u.role = 'lecturer' GROUP BY u.id`
+     WHERE u.role = 'lecturer' GROUP BY u.id
+     HAVING count(f.id) >= $1`,
+    [config.minFeedbackResponses]
   );
   for (const row of rows.rows) {
     await sendMail(
@@ -62,7 +65,7 @@ async function sendWeeklyDigests() {
       `Hello ${row.name},\n\nYou have ${row.n} anonymous feedback submissions with an average overall rating of ${row.overall ?? 'n/a'}.\nOpen your VoiceBox dashboard for category details.\n`
     );
   }
-  console.log('[jobs] weekly digests done');
+  logger.info('weekly digests done');
 }
 
 /** Daily: escalate complaints pending longer than the configured window. */
@@ -83,7 +86,7 @@ async function escalateStaleComplaints() {
       pushToUser(dean.id, { type: 'complaints_escalated', count: result.rowCount });
     }
   }
-  if (result.rowCount > 0) console.log(`[jobs] escalated ${result.rowCount} stale complaints`);
+  if (result.rowCount > 0) logger.info({ count: result.rowCount }, 'escalated stale complaints');
 }
 
 /** Start all background jobs. Skipped under NODE_ENV=test. */
@@ -93,7 +96,7 @@ function startJobs() {
     await sendWeeklyDigests();
   });
   cron.schedule('0 9 * * *', escalateStaleComplaints); // daily 09:00
-  console.log('[jobs] scheduler started');
+  logger.info('scheduler started');
 }
 
 module.exports = { startJobs, computeIssueSummaries, escalateStaleComplaints, sendWeeklyDigests };

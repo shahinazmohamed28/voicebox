@@ -1,7 +1,17 @@
 # VoiceBox — Entity Relationship Diagram (M1)
 
-11 tables. The anonymity model is the core design decision: **no path in the schema
-connects a `feedback` or `complaints` row to the student who wrote it.**
+12 tables. The anonymity model is the core design decision: **no endpoint in the
+system returns the student behind a `feedback` or `complaints` row.**
+
+Two tables carry a student reference and are never exposed: `feedback_submissions`
+(records only that a student rated a course, for duplicate prevention) and
+`complaint_owners` (records who filed a complaint, so the student can be notified of
+a reply and can list their own complaints). Migration 002 stores the feedback and
+submission timestamps as day-only dates, so the two tables cannot be matched to each
+other by time either.
+
+Migration 003 adds `email_verifications` (token hash, expiry, used_at) for activation
+emails; `schema_migrations` is the runner's bookkeeping table.
 
 ```mermaid
 erDiagram
@@ -116,3 +126,4 @@ erDiagram
 - `complaints.tracking_code_hash UNIQUE` — constant-time tracking lookups
 - `notifications(user_id) WHERE read_at IS NULL` (partial) — unread badge
 - `feedback_submissions UNIQUE(student_id, lecturer_id, course_id, semester)` — duplicate prevention
+- `email_verifications(token_hash)` and `email_verifications(user_id)` — activation links
