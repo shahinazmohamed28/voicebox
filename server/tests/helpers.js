@@ -1,7 +1,7 @@
 const request = require('supertest');
 const bcrypt = require('bcryptjs');
 const db = require('../src/db');
-const { createApp } = require('../src/app');
+const { createApp } = require('../src/create-app');
 const { hashTrackingCode } = require('../src/utils/tokens');
 
 const app = createApp();

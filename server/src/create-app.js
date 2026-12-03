@@ -42,11 +42,25 @@ function createApp() {
   // Health check used by the hosting platform and the uptime pinger: it has to
   // prove the database is reachable, not just that the process is alive.
   app.get('/api/health', async (req, res) => {
+    const started = Date.now();
     try {
       await db.query('SELECT 1');
-      res.json({ status: 'ok', db: 'up', uptime: process.uptime(), time: new Date().toISOString() });
+      res.json({
+        status: 'ok',
+        db: 'up',
+        dbLatencyMs: Date.now() - started,
+        uptime: process.uptime(),
+        time: new Date().toISOString(),
+      });
     } catch (err) {
-      res.status(503).json({ status: 'error', db: 'down', time: new Date().toISOString() });
+      // Name the failing dependency so a broken deploy is diagnosable from curl.
+      res.status(503).json({
+        status: 'error',
+        db: 'down',
+        dependency: 'postgres',
+        error: err && err.code ? `${err.code}: ${err.message}` : String(err && err.message),
+        time: new Date().toISOString(),
+      });
     }
   });
 
