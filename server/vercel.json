@@ -1,13 +1,4 @@
 {
-  "version": 2,
-  "builds": [
-    { "src": "api/diag.js", "use": "@vercel/node" },
-    { "src": "src/index.js", "use": "@vercel/node" }
-  ],
-  "routes": [
-    { "src": "/api/diag", "dest": "api/diag.js" },
-    { "src": "/(.*)", "dest": "src/index.js" }
-  ],
   "crons": [
     { "path": "/api/v1/internal/cron/digest", "schedule": "0 6 * * *" },
     { "path": "/api/v1/internal/cron/escalate", "schedule": "30 6 * * *" }
