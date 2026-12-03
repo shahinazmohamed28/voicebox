@@ -26,7 +26,7 @@ export default function App() {
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/feedback" element={<ProtectedRoute roles={['student']}><FeedbackForm /></ProtectedRoute>} />
         <Route path="/complaints" element={<ProtectedRoute roles={['student']}><MyComplaints /></ProtectedRoute>} />
-        <Route path="/dashboard" element={<ProtectedRoute roles={['lecturer']}><LecturerDashboard /></ProtectedRoute>} />
+        <Route path="/dashboard" element={<ProtectedRoute roles={['lecturer', 'ta']}><LecturerDashboard /></ProtectedRoute>} />
         <Route path="/dean" element={<ProtectedRoute roles={['dean']}><DeanDashboard /></ProtectedRoute>} />
         <Route path="/admin" element={<ProtectedRoute roles={['admin']}><AdminPanel /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />

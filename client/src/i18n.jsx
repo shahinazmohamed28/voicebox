@@ -66,8 +66,8 @@ const AR = {
   'Your feedback shapes next semester — and your name stays out of it.':
     'تقييمك يصنع الفصل القادم — واسمك يبقى بعيدًا عنه.',
   'Get started free': 'ابدأ مجانًا',
-  'Anonymous academic feedback & complaints · graduation capstone project':
-    'تقييمات وشكاوى أكاديمية مجهولة · مشروع تخرّج',
+  'Anonymous academic feedback & complaints · Web Engineering course project':
+    'تقييم وشكاوى أكاديمية مجهولة · مشروع مادة هندسة الويب',
   'Read how anonymity works': 'اقرأ كيف تعمل السرية',
 
   // ---- auth ----
@@ -223,6 +223,7 @@ const AR = {
   'All': 'الكل',
   'No complaints match these filters 🎉': 'لا شكاوى مطابقة لهذه الفلاتر 🎉',
   'Lecturer': 'المدرّس',
+  'Teaching Assistant': 'معيد',
   'View attached evidence ↗': 'عرض المرفق ↗',
   'Your reply (the student reads it via the tracking code)': 'ردّك (يقرأه الطالب بكود المتابعة)',
   'Set status': 'تعيين الحالة',

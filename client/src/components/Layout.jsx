@@ -13,6 +13,7 @@ const LINKS = {
     { to: '/track', label: 'Track a Complaint' },
   ],
   lecturer: [{ to: '/dashboard', label: 'My Dashboard' }],
+  ta: [{ to: '/dashboard', label: 'My Dashboard' }],
   dean: [{ to: '/dean', label: 'Complaints Inbox' }],
   admin: [{ to: '/admin', label: 'Admin Panel' }],
 };
@@ -28,6 +29,14 @@ export function LogoMark({ size = 36 }) {
     </span>
   );
 }
+
+const ROLE_LABELS = {
+  admin: 'Admin',
+  dean: 'Dean',
+  lecturer: 'Lecturer',
+  ta: 'Teaching Assistant',
+  student: 'Student',
+};
 
 function initials(name = '') {
   return name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
@@ -136,7 +145,7 @@ export default function Layout({ children }) {
             </button>
             <span className="avatar">{initials(user.name)}</span>
             <span className="nav-username">{user.name}</span>
-            <span className="role-chip">{t(user.role === 'admin' ? 'Admin' : user.role === 'dean' ? 'Dean' : user.role === 'lecturer' ? 'Lecturer' : 'Student')}</span>
+            <span className="role-chip">{t(ROLE_LABELS[user.role] || 'Student')}</span>
             <button className="btn btn-ghost" onClick={onLogout}>{t('Log out')}</button>
           </div>
         ) : (

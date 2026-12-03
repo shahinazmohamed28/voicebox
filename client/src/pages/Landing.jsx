@@ -102,7 +102,7 @@ export default function Landing() {
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <LogoMark size={26} /> <strong style={{ color: 'var(--ink)' }}>VoiceBox</strong>
         </span>
-        <span>{t('Anonymous academic feedback & complaints · graduation capstone project')}</span>
+        <span>{t('Anonymous academic feedback & complaints · Web Engineering course project')}</span>
         <Link to="/how-anonymity-works" className="footer-link">{t('How anonymity works')}</Link>
       </footer>
     </div>
