@@ -70,8 +70,7 @@ const AR = {
   'Your feedback shapes next semester — and your name stays out of it.':
     'تقييمك يصنع الفصل القادم — واسمك يبقى بعيدًا عنه.',
   'Get started free': 'ابدأ مجانًا',
-  'Anonymous academic feedback & complaints · Web Engineering course project':
-    'تقييم وشكاوى أكاديمية مجهولة · مشروع مادة هندسة الويب',
+  'Anonymous academic feedback & complaints': 'تقييم وشكاوى أكاديمية مجهولة',
   'Read how anonymity works': 'اقرأ كيف تعمل السرية',
 
   // ---- auth ----
