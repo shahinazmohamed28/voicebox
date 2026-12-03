@@ -129,6 +129,8 @@ const TABLES = `notifications, complaint_responses, complaint_owners, complaints
   refresh_tokens, email_verifications, users`;
 
 const slug = (name) => name.toLowerCase().replace(/[^a-z]+/g, '.').replace(/^\.|\.$/g, '');
+// Khaled gets the friendly demo address; everyone else is firstname.lastname@.
+const taEmail = (name) => (name === 'Khaled' ? 'ta@voicebox.dev' : `${slug(name)}@voicebox.dev`);
 
 async function seed({ reset = false } = {}) {
   const existing = await db.query('SELECT count(*)::int AS n FROM users');
@@ -171,10 +173,10 @@ async function seed({ reset = false } = {}) {
     [
       hash('Teaching123!'),
       taNames,
-      taNames.map((name) => `${slug(name)}@voicebox.dev`),
+      taNames.map(taEmail),
     ]
   );
-  const taIdOf = (name) => taRows.rows.find((r) => r.email === `${slug(name)}@voicebox.dev`).id;
+  const taIdOf = (name) => taRows.rows.find((r) => r.email === taEmail(name)).id;
 
   // ---- students ----
   const studentRows = await db.query(
@@ -217,6 +219,8 @@ async function seed({ reset = false } = {}) {
   // ---- anonymous feedback: no student reference anywhere in these rows ----
   // Two semesters per course so the trend chart has a line.
   const submitted = new Set();
+  // The demo student account stays free of seeded submissions so it can submit live in a demo.
+  const submitters = studentIds.slice(1);
   let feedbackCount = 0;
   for (const course of COURSES) {
     const lecturer = lecturerId(course.lecturers[0]);
@@ -236,7 +240,7 @@ async function seed({ reset = false } = {}) {
         feedbackCount += 1;
 
         // duplicate-prevention record only: (student, lecturer, course, semester) unique
-        const student = studentIds[(feedbackCount + i) % studentIds.length];
+        const student = submitters[(feedbackCount + i) % submitters.length];
         const key = `${student}|${lecturer}|${courseId(course.code)}|${semester}`;
         if (!submitted.has(key)) {
           submitted.add(key);
