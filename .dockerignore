@@ -1,0 +1,7 @@
+.git
+.github
+client
+docs
+**/node_modules
+**/*.log
+.env

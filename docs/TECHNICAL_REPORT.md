@@ -1,7 +1,7 @@
 # VoiceBox — Final Technical Report
 
 **Anonymous Academic Feedback & Complaints Platform**
-CS-3XX Web Engineering & Architecture — Level 3 Capstone
+CS-3XX Web Engineering & Architecture — Course Project
 
 ---
 
@@ -120,7 +120,7 @@ dashboards built on recharts with themed tooltips and gradient fills.
 
 ## 10. Conclusion
 
-VoiceBox meets the capstone's definition of a production-grade system: a realistic multi-user
+VoiceBox meets the course brief's definition of a production-grade system: a realistic multi-user
 domain, a relational model with a deliberate anonymity architecture, enforced RBAC, real-time
 and scheduled processing, a tested API, and a polished, accessible interface — with the
 remaining step being the public HTTPS deployment on Neon + Render + Vercel, for which every

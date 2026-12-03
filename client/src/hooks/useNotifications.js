@@ -12,9 +12,15 @@ export function useNotifications(user) {
   useEffect(() => {
     if (!user) return undefined;
     let cancelled = false;
-    api('/notifications')
-      .then((res) => { if (!cancelled) setNotifications(res.data); })
-      .catch(() => {});
+    const load = () =>
+      api('/notifications')
+        .then((res) => { if (!cancelled) setNotifications(res.data); })
+        .catch(() => {});
+    load();
+
+    // Polling keeps the bell correct on hosts where a WebSocket cannot stay
+    // open (serverless), and costs one small request every 30 seconds.
+    const timer = setInterval(load, 30000);
 
     const base = import.meta.env.VITE_API_URL || '';
     const wsUrl = `${base.replace(/^http/, 'ws') || location.origin.replace(/^http/, 'ws')}/ws?token=${getAccessToken()}`;
@@ -29,12 +35,14 @@ export function useNotifications(user) {
           ...prev,
         ]);
       };
+      socket.onerror = () => {};
       return () => {
         cancelled = true;
+        clearInterval(timer);
         socket.close();
       };
     } catch {
-      return () => { cancelled = true; };
+      return () => { cancelled = true; clearInterval(timer); };
     }
   }, [user]);
 

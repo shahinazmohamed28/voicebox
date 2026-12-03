@@ -89,18 +89,24 @@ router.post(
       .optional()
       .isIn(['student'])
       .withMessage('Only students can self-register. Lecturer, dean and admin accounts are created by an administrator.'),
+    body('universityId')
+      .trim()
+      .isLength({ min: 9, max: 9 }).withMessage('University ID must be 9 digits')
+      .isNumeric().withMessage('University ID must be 9 digits'),
   ],
   validate,
   async (req, res, next) => {
     try {
-      const { name, email, password } = req.body;
+      const { name, email, password, universityId } = req.body;
       const role = 'student'; // staff accounts are provisioned by an administrator (POST /api/v1/admin/users)
       const exists = await db.query('SELECT 1 FROM users WHERE email = $1', [email]);
       if (exists.rowCount > 0) throw new ApiError(409, 'EMAIL_TAKEN', 'This email is already registered');
+      const idTaken = await db.query('SELECT 1 FROM users WHERE university_id = $1', [universityId]);
+      if (idTaken.rowCount > 0) throw new ApiError(409, 'UNIVERSITY_ID_TAKEN', 'This university ID is already registered');
       const passwordHash = await bcrypt.hash(password, config.bcryptRounds);
       const result = await db.query(
-        'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4) RETURNING id, name, email, role, email_verified',
-        [name, email, passwordHash, role]
+        'INSERT INTO users (name, email, password_hash, role, university_id) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, role, university_id, email_verified',
+        [name, email, passwordHash, role, universityId]
       );
       const user = result.rows[0];
       await issueRefreshToken(res, user.id);

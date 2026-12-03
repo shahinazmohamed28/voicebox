@@ -69,6 +69,7 @@ function createApp() {
   app.use('/api/v1/dean', require('./routes/dean'));
   app.use('/api/v1/admin', require('./routes/admin'));
   app.use('/api/v1/notifications', require('./routes/notifications'));
+  app.use('/api/v1/internal', require('./routes/internal'));
 
   app.use(notFound);
   app.use(errorHandler);

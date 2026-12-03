@@ -8,7 +8,9 @@ const { pushToUser } = require('../ws');
 const router = express.Router();
 router.use(authenticate, requireRole('dean'));
 
-// Inbox: paginated, filter by status/category, never exposes student identity.
+// Inbox: paginated, filter by status/category. Student identity is returned
+// only for a complaint the student chose to file in their name; an anonymous
+// complaint has no identity fields to return.
 router.get(
   '/complaints',
   [
@@ -36,11 +38,13 @@ router.get(
       params.push(limit, (page - 1) * limit);
       const result = await db.query(
         `SELECT c.id, c.category, c.subject, c.body, c.status, c.escalated, c.attachment_url,
-                c.created_at, c.updated_at,
-                co.code AS course_code, u.name AS lecturer_name
+                c.is_anonymous, c.created_at, c.updated_at,
+                co.code AS course_code, u.name AS lecturer_name,
+                s.name AS reporter_name, s.email AS reporter_email, s.university_id AS reporter_university_id
          FROM complaints c
          LEFT JOIN courses co ON co.id = c.course_id
          LEFT JOIN users u ON u.id = c.lecturer_id
+         LEFT JOIN users s ON s.id = c.reporter_id AND c.is_anonymous = false
          ${where} ORDER BY c.escalated DESC, c.created_at DESC
          LIMIT $${params.length - 1} OFFSET $${params.length}`,
         params
@@ -75,15 +79,18 @@ router.post(
           'INSERT INTO complaint_responses (complaint_id, dean_id, message, new_status) VALUES ($1,$2,$3,$4)',
           [complaintId, req.user.id, message, newStatus]
         );
-        const ownerRow = await client.query('SELECT student_id FROM complaint_owners WHERE complaint_id = $1', [complaintId]);
+        const ownerRow = await client.query(
+          'SELECT reporter_id FROM complaints WHERE id = $1 AND is_anonymous = false',
+          [complaintId]
+        );
         return ownerRow.rows[0];
       });
-      if (owner) {
+      if (owner && owner.reporter_id) {
         const notif = await db.query(
           `INSERT INTO notifications (user_id, type, payload) VALUES ($1, 'complaint_reply', $2) RETURNING id, created_at`,
-          [owner.student_id, JSON.stringify({ complaintId, status: newStatus })]
+          [owner.reporter_id, JSON.stringify({ complaintId, status: newStatus })]
         );
-        pushToUser(owner.student_id, {
+        pushToUser(owner.reporter_id, {
           type: 'complaint_reply',
           complaintId,
           status: newStatus,

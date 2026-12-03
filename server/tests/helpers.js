@@ -10,7 +10,7 @@ const agent = () => request(app);
 const password = 'Passw0rd!';
 
 async function resetDb() {
-  await db.query(`TRUNCATE notifications, complaint_responses, complaint_owners, complaints,
+  await db.query(`TRUNCATE notifications, complaint_responses, complaints,
     feedback_submissions, feedback, course_lecturers, courses, refresh_tokens, issue_summaries, users
     RESTART IDENTITY CASCADE`);
 }
@@ -47,10 +47,11 @@ const feedbackBody = (courseId, lecturerId) => ({
 
 async function createComplaint(overrides = {}) {
   const code = 'VB-TEST1234';
+  const named = Boolean(overrides.reporterId);
   const result = await db.query(
-    `INSERT INTO complaints (tracking_code_hash, category, subject, body, status)
-     VALUES ($1, 'other', 'Test complaint subject', 'Test complaint body text', $2) RETURNING id`,
-    [hashTrackingCode(overrides.code || code), overrides.status || 'new']
+    `INSERT INTO complaints (tracking_code_hash, category, subject, body, status, is_anonymous, reporter_id)
+     VALUES ($1, 'other', 'Test complaint subject', 'Test complaint body text', $2, $3, $4) RETURNING id`,
+    [hashTrackingCode(overrides.code || code), overrides.status || 'new', !named, overrides.reporterId || null]
   );
   return { id: result.rows[0].id, code: overrides.code || code };
 }

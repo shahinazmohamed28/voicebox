@@ -21,7 +21,8 @@ export default function Login() {
     setBusy(true);
     try {
       const user = await login(email, password);
-      navigate(user.role === 'student' ? '/feedback' : user.role === 'lecturer' ? '/dashboard' : user.role === 'dean' ? '/dean' : '/admin');
+      const landing = { student: '/feedback', lecturer: '/dashboard', ta: '/dashboard', dean: '/dean', admin: '/admin' };
+      navigate(landing[user.role] || '/');
     } catch (err) {
       setError(err.message);
     } finally {

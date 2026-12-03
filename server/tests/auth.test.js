@@ -20,7 +20,7 @@ describe('health & auth', () => {
 
   test('3. register creates a student and returns tokens', async () => {
     const res = await agent().post('/api/v1/auth/register').send({
-      name: 'New Student', email: 'new@voicebox.dev', password,
+      name: 'New Student', email: 'new@voicebox.dev', password, universityId: '692400123',
     });
     expect(res.status).toBe(201);
     expect(res.body.user.role).toBe('student');
@@ -80,7 +80,7 @@ describe('health & auth', () => {
 
   test('11. registration creates an unverified account and a working activation link', async () => {
     const registered = await agent().post('/api/v1/auth/register').send({
-      name: 'New Student', email: 'verify@voicebox.dev', password,
+      name: 'New Student', email: 'verify@voicebox.dev', password, universityId: '692400124',
     });
     expect(registered.status).toBe(201);
     expect(registered.body.user.email_verified).toBe(false);

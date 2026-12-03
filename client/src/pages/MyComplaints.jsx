@@ -12,6 +12,7 @@ export default function MyComplaints() {
   const [courses, setCourses] = useState([]);
   const [list, setList] = useState([]);
   const [form, setForm] = useState({ category: 'grading_unfairness', subject: '', body: '', courseId: '', lecturerId: '' });
+  const [anonymous, setAnonymous] = useState(true);
   const [file, setFile] = useState(null);
   const [error, setError] = useState('');
   const [code, setCode] = useState('');
@@ -31,13 +32,18 @@ export default function MyComplaints() {
     setError('');
     if (form.subject.trim().length < 4) return setError(t('Subject is too short'));
     if (form.body.trim().length < 10) return setError(t('Please describe the issue in at least 10 characters'));
+    if (!anonymous && !window.confirm(t('Your name, email and university ID will be shown to the dean and cannot be taken back. Send it in your name?'))) {
+      return undefined;
+    }
     setBusy(true);
     try {
       const data = new FormData();
       Object.entries(form).forEach(([k, v]) => v && data.append(k, v));
+      data.append('anonymous', String(anonymous));
       if (file) data.append('evidence', file);
       const res = await api('/complaints', { method: 'POST', formData: data });
       setCode(res.trackingCode);
+      setAnonymous(true);
       setForm({ category: 'grading_unfairness', subject: '', body: '', courseId: '', lecturerId: '' });
       setFile(null);
       load();
@@ -60,7 +66,16 @@ export default function MyComplaints() {
           <h3>{t('✅ Complaint submitted — save this code')}</h3>
           <p style={{ color: 'var(--muted)', margin: '0 0 6px' }}>{t("It is shown once and stored only as a hash. Use it on the tracking page to read the dean's replies.")}</p>
           <div className="tracking-code">{code}</div>
-          <Link className="btn btn-ghost" to="/track">{t('Track it now')}</Link>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => navigator.clipboard && navigator.clipboard.writeText(code)}
+            >
+              {t('Copy the code')}
+            </button>
+            <Link className="btn btn-ghost" to="/track">{t('Track it now')}</Link>
+          </div>
         </div>
       )}
 
@@ -79,9 +94,39 @@ export default function MyComplaints() {
             <input type="text" value={form.subject} onChange={set('subject')} maxLength={140} required />
           </label>
           <label className="field">
+            <span>{t('Who sees your name?')}</span>
+            <div className="segmented" role="group" aria-label={t('Who sees your name?')}>
+              <button
+                type="button"
+                className={anonymous ? 'active' : ''}
+                aria-pressed={anonymous}
+                onClick={() => setAnonymous(true)}
+              >
+                {t('Anonymous 🔒')}
+              </button>
+              <button
+                type="button"
+                className={!anonymous ? 'active' : ''}
+                aria-pressed={!anonymous}
+                onClick={() => setAnonymous(false)}
+              >
+                {t('In my name 🙋')}
+              </button>
+            </div>
+            <span className="hint">
+              {anonymous
+                ? t('Nothing ties this complaint to you. Keep the tracking code to follow it.')
+                : t('The dean will see your name, email and university ID. Your lecturer never does.')}
+            </span>
+          </label>
+          <label className="field">
             <span>{t('What happened?')}</span>
             <textarea value={form.body} onChange={set('body')} maxLength={4000} required />
-            <span className="hint">{t('Do not write your name — the dean never sees who filed it.')}</span>
+            <span className="hint">
+              {anonymous
+                ? t('Do not write your name — the dean never sees who filed it.')
+                : t('You chose to file this in your name, so the dean can follow up with you.')}
+            </span>
           </label>
           <div className="grid cols-2">
             <label className="field">
@@ -125,6 +170,7 @@ export default function MyComplaints() {
             </table>
           </div>
           <p className="hint">{t('Open')} <Link to="/track">{t('Track a complaint')}</Link> {t('with your code to read replies.')}</p>
+          <p className="hint">{t('Anonymous complaints are not listed here — only the code links them to anyone.')}</p>
         </div>
       </div>
     </div>

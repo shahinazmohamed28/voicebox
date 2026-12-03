@@ -33,6 +33,10 @@ const AR = {
   'Create an account': 'أنشئ حسابًا',
   'Track a complaint': 'تابع شكوى',
   '4 roles': '٤ أدوار',
+  '5 roles': '٥ أدوار',
+  'student · lecturer · TA · dean · admin': 'طالب · مدرّس · معيد · عميد · مدير نظام',
+  'Feedback is always anonymous. A complaint is anonymous unless you choose to file it in your name — and then only the dean sees who you are.':
+    'التقييم مجهول دايمًا. الشكوى مجهولة إلا لو اخترتي تقديمها باسمك، وساعتها العميد بس هو اللي يشوف مين إنتي.',
   'student · lecturer · dean · admin': 'طالب · مدرّس · عميد · مدير نظام',
   '100% anonymous': 'سرية ١٠٠٪',
   'no student data stored with feedback': 'لا تُحفظ أي بيانات طالب مع التقييم',
@@ -66,8 +70,8 @@ const AR = {
   'Your feedback shapes next semester — and your name stays out of it.':
     'تقييمك يصنع الفصل القادم — واسمك يبقى بعيدًا عنه.',
   'Get started free': 'ابدأ مجانًا',
-  'Anonymous academic feedback & complaints · graduation capstone project':
-    'تقييمات وشكاوى أكاديمية مجهولة · مشروع تخرّج',
+  'Anonymous academic feedback & complaints · Web Engineering course project':
+    'تقييم وشكاوى أكاديمية مجهولة · مشروع مادة هندسة الويب',
   'Read how anonymity works': 'اقرأ كيف تعمل السرية',
 
   // ---- auth ----
@@ -144,6 +148,28 @@ const AR = {
   'Category': 'التصنيف',
   'Subject': 'الموضوع',
   'What happened?': 'ماذا حدث؟',
+  'Who sees your name?': 'مين يشوف اسمك؟',
+  'Anonymous 🔒': 'مجهولة 🔒',
+  'In my name 🙋': 'باسمي 🙋',
+  'Nothing ties this complaint to you. Keep the tracking code to follow it.':
+    'مفيش أي حاجة تربط الشكوى بيك. احتفظي بكود المتابعة لمتابعتها.',
+  'The dean will see your name, email and university ID. Your lecturer never does.':
+    'العميد هيشوف اسمك وإيميلك ورقمك الجامعي. المدرّس مش هيشوف حاجة أبدًا.',
+  'You chose to file this in your name, so the dean can follow up with you.':
+    'اخترتي تقديمها باسمك، فالعميد يقدر يتواصل معاك.',
+  'Your name, email and university ID will be shown to the dean and cannot be taken back. Send it in your name?':
+    'اسمك وإيميلك ورقمك الجامعي هيتعرضوا للعميد ومش هينفع ترجعي في القرار. أرسلها باسمك؟',
+  'Copy the code': 'انسخي الكود',
+  'Anonymous complaints are not listed here — only the code links them to anyone.':
+    'الشكاوى المجهولة مش بتظهر هنا — الكود بس هو اللي يربطها بحد.',
+  'Filed by': 'مقدَّمة من',
+  'Named': 'باسم الطالب',
+  'Anonymous 🔒 — no identity is stored for this complaint.': 'مجهولة 🔒 — مفيش أي هوية محفوظة للشكوى دي.',
+  'This student chose to file in their name.': 'الطالب ده اختار يقدّم الشكوى باسمه.',
+  'University ID': 'الرقم الجامعي',
+  '9 digits. Shown to the dean only if you file a complaint in your name.':
+    '٩ أرقام. يظهر للعميد فقط لو قدّمتي شكوى باسمك.',
+  'University ID must be 9 digits': 'الرقم الجامعي لازم يكون ٩ أرقام',
   'Do not write your name — the dean never sees who filed it.': 'لا تكتب اسمك — العميد لا يرى من قدّمها.',
   'Related course (optional)': 'المادة المرتبطة (اختياري)',
   'Related lecturer (optional)': 'المدرّس المرتبط (اختياري)',
@@ -223,6 +249,7 @@ const AR = {
   'All': 'الكل',
   'No complaints match these filters 🎉': 'لا شكاوى مطابقة لهذه الفلاتر 🎉',
   'Lecturer': 'المدرّس',
+  'Teaching Assistant': 'معيد',
   'View attached evidence ↗': 'عرض المرفق ↗',
   'Your reply (the student reads it via the tracking code)': 'ردّك (يقرأه الطالب بكود المتابعة)',
   'Set status': 'تعيين الحالة',

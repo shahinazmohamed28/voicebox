@@ -37,9 +37,8 @@ describe('anonymous complaints', () => {
     expect(res.status).toBe(404);
   });
 
-  test('22. dean reply updates status, stores response and notifies the student', async () => {
-    const { id, code } = await createComplaint();
-    await db.query('INSERT INTO complaint_owners (complaint_id, student_id) VALUES ($1,$2)', [id, studentId]);
+  test('22. dean reply updates status, stores response and notifies the student of a named complaint', async () => {
+    const { id, code } = await createComplaint({ reporterId: studentId });
     const res = await agent()
       .post(`/api/v1/dean/complaints/${id}/respond`)
       .set('Authorization', `Bearer ${deanToken}`)

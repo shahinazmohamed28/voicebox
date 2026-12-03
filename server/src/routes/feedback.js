@@ -106,7 +106,7 @@ router.get('/mine', requireRole('student'), async (req, res, next) => {
 // Locked until the filtered set holds MIN_RESPONSES rows.
 router.get(
   '/received',
-  requireRole('lecturer'),
+  requireRole('lecturer', 'ta'),
   [
     query('courseId').optional().isInt(),
     query('semester').optional().isString(),
@@ -165,10 +165,10 @@ router.get(
 
 // Lecturer dashboard aggregates: per-category averages + semester comparison.
 // Locked below MIN_RESPONSES so no single response can be read back.
-router.get('/stats', requireRole('lecturer'), async (req, res, next) => {
+router.get('/stats', requireRole('lecturer', 'ta'), async (req, res, next) => {
   try {
     const counted = await db.query(
-      'SELECT count(*)::int AS n FROM feedback WHERE lecturer_id = $1',
+      'SELECT count(*)::int AS n FROM feedback WHERE course_id IN (SELECT course_id FROM course_lecturers WHERE lecturer_id = $1)',
       [req.user.id]
     );
     const responses = counted.rows[0].n;
@@ -179,23 +179,23 @@ router.get('/stats', requireRole('lecturer'), async (req, res, next) => {
       `SELECT round(avg(overall_stars), 2) AS overall, round(avg(speed_stars), 2) AS speed,
               round(avg(clarity_stars), 2) AS clarity, round(avg(interaction_stars), 2) AS interaction,
               round(avg(organization_stars), 2) AS organization, count(*)::int AS responses
-       FROM feedback WHERE lecturer_id = $1`,
+       FROM feedback WHERE course_id IN (SELECT course_id FROM course_lecturers WHERE lecturer_id = $1)`,
       [req.user.id]
     );
     const bySemester = await db.query(
       `SELECT semester, round(avg(overall_stars), 2) AS overall, count(*)::int AS responses
-       FROM feedback WHERE lecturer_id = $1 GROUP BY semester ORDER BY semester`,
+       FROM feedback WHERE course_id IN (SELECT course_id FROM course_lecturers WHERE lecturer_id = $1) GROUP BY semester ORDER BY semester`,
       [req.user.id]
     );
     const byCourse = await db.query(
       `SELECT c.code, c.name, round(avg(f.overall_stars), 2) AS overall, count(*)::int AS responses
        FROM feedback f JOIN courses c ON c.id = f.course_id
-       WHERE f.lecturer_id = $1 GROUP BY c.id ORDER BY c.code`,
+       WHERE f.course_id IN (SELECT course_id FROM course_lecturers WHERE lecturer_id = $1) GROUP BY c.id ORDER BY c.code`,
       [req.user.id]
     );
     const summaries = await db.query(
       `SELECT keyword, sum(mentions)::int AS mentions FROM issue_summaries
-       WHERE lecturer_id = $1 GROUP BY keyword ORDER BY mentions DESC LIMIT 6`,
+       WHERE lecturer_id IN (SELECT lecturer_id FROM course_lecturers WHERE course_id IN (SELECT course_id FROM course_lecturers WHERE lecturer_id = $1)) GROUP BY keyword ORDER BY mentions DESC LIMIT 6`,
       [req.user.id]
     );
     res.json({

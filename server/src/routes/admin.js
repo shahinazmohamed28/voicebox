@@ -44,11 +44,15 @@ router.post(
   validate,
   async (req, res, next) => {
     try {
-      const lecturer = await db.query("SELECT 1 FROM users WHERE id = $1 AND role = 'lecturer'", [req.body.lecturerId]);
-      if (lecturer.rowCount === 0) throw new ApiError(422, 'NOT_LECTURER', 'User is not a lecturer');
+      const staff = await db.query(
+        "SELECT role FROM users WHERE id = $1 AND role IN ('lecturer','ta')",
+        [req.body.lecturerId]
+      );
+      if (staff.rowCount === 0) throw new ApiError(422, 'NOT_STAFF', 'User is not a lecturer or teaching assistant');
       await db.query(
-        'INSERT INTO course_lecturers (course_id, lecturer_id) VALUES ($1,$2) ON CONFLICT DO NOTHING',
-        [req.params.id, req.body.lecturerId]
+        `INSERT INTO course_lecturers (course_id, lecturer_id, staff_role) VALUES ($1,$2,$3)
+         ON CONFLICT (course_id, lecturer_id) DO UPDATE SET staff_role = EXCLUDED.staff_role`,
+        [req.params.id, req.body.lecturerId, staff.rows[0].role === 'ta' ? 'ta' : 'lecturer']
       );
       res.status(201).json({ ok: true });
     } catch (err) {
@@ -60,7 +64,7 @@ router.post(
 // --- Users: admins manage accounts but can never see who wrote what ---
 router.get(
   '/users',
-  [query('role').optional().isIn(['student', 'lecturer', 'dean', 'admin'])],
+  [query('role').optional().isIn(['student', 'lecturer', 'ta', 'dean', 'admin'])],
   validate,
   async (req, res, next) => {
     try {
@@ -87,7 +91,7 @@ router.post(
     body('name').trim().isLength({ min: 2, max: 80 }),
     body('email').isEmail().normalizeEmail(),
     body('password').isLength({ min: 8 }),
-    body('role').isIn(['student', 'lecturer', 'dean', 'admin']),
+    body('role').isIn(['student', 'lecturer', 'ta', 'dean', 'admin']),
   ],
   validate,
   async (req, res, next) => {

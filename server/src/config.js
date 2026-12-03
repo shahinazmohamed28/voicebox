@@ -40,6 +40,9 @@ const config = {
   // so a single student can never be identified by their own submission.
   minFeedbackResponses: 5,
   staleComplaintDays: 7,
+  // Shared secret for /api/v1/internal/cron/* so a URL-triggered scheduler
+  // (Vercel Cron) cannot be called by anyone else.
+  cronSecret: process.env.CRON_SECRET || '',
 };
 
 module.exports = config;
