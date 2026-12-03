@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
+import { api } from '../api';
 import { useAuth } from '../auth';
+import { useI18n } from '../i18n';
+import { useToast } from './Toast';
 import { useNotifications } from '../hooks/useNotifications';
 
 const LINKS = {
@@ -30,8 +33,75 @@ function initials(name = '') {
   return name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 }
 
+/** AR / EN switch. The choice is remembered and flips the whole document to RTL. */
+function LangToggle() {
+  const { lang, setLang, t } = useI18n();
+  return (
+    <div className="lang-toggle" role="group" aria-label={t('Language')}>
+      <button
+        type="button"
+        className={lang === 'en' ? 'active' : ''}
+        aria-pressed={lang === 'en'}
+        onClick={() => setLang('en')}
+      >
+        EN
+      </button>
+      <button
+        type="button"
+        className={lang === 'ar' ? 'active' : ''}
+        aria-pressed={lang === 'ar'}
+        onClick={() => setLang('ar')}
+      >
+        ع
+      </button>
+    </div>
+  );
+}
+
+/** Sticky reminder until a self-registered account confirms its email address. */
+function VerifyBanner({ user }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [devUrl, setDevUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  if (!user || user.email_verified !== false) return null;
+
+  const resend = async () => {
+    setBusy(true);
+    try {
+      const res = await api('/auth/resend-verification', { method: 'POST' });
+      setDevUrl(res.devVerifyUrl || '');
+      toast.push(
+        res.devVerifyUrl
+          ? t('Activation email created (no provider configured).')
+          : t('Activation email sent — check your inbox.')
+      );
+    } catch (err) {
+      toast.push(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="verify-banner" role="status">
+      <span>
+        ✉️ <strong>{t('Your email is not verified yet.')}</strong> {t('Activate it so we can reach you about your account.')}
+      </span>
+      <span className="verify-actions">
+        {devUrl && <a href={devUrl} target="_blank" rel="noreferrer">{t('Open the activation link')}</a>}
+        <button type="button" className="btn btn-ghost" onClick={resend} disabled={busy}>
+          {t('Resend activation email')}
+        </button>
+      </span>
+    </div>
+  );
+}
+
 export default function Layout({ children }) {
   const { user, logout } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [panelOpen, setPanelOpen] = useState(false);
   const { notifications, unread, markRead } = useNotifications(user);
@@ -49,34 +119,37 @@ export default function Layout({ children }) {
           <span>VoiceBox</span>
         </NavLink>
         {user && (
-          <nav className="nav-links" aria-label="Main">
+          <nav className="nav-links" aria-label={t('Main')}>
             {LINKS[user.role]?.map((l) => (
               <NavLink key={l.to} to={l.to} className={({ isActive }) => (isActive ? 'active' : '')}>
-                {l.label}
+                {t(l.label)}
               </NavLink>
             ))}
           </nav>
         )}
         {user ? (
           <div className="nav-user">
-            <button className="bell" aria-label="Notifications" onClick={() => setPanelOpen((v) => !v)}>
+            <LangToggle />
+            <button className="bell" aria-label={t('Notifications')} onClick={() => setPanelOpen((v) => !v)}>
               🔔
               {unread > 0 && <span className="dot">{unread}</span>}
             </button>
             <span className="avatar">{initials(user.name)}</span>
             <span className="nav-username">{user.name}</span>
-            <span className="role-chip">{user.role}</span>
-            <button className="btn btn-ghost" onClick={onLogout}>Log out</button>
+            <span className="role-chip">{t(user.role === 'admin' ? 'Admin' : user.role === 'dean' ? 'Dean' : user.role === 'lecturer' ? 'Lecturer' : 'Student')}</span>
+            <button className="btn btn-ghost" onClick={onLogout}>{t('Log out')}</button>
           </div>
         ) : (
           <div className="nav-user">
-            <NavLink to="/login">Log in</NavLink>
+            <LangToggle />
+            <NavLink to="/login">{t('Log in')}</NavLink>
           </div>
         )}
       </header>
+      <VerifyBanner user={user} />
       {panelOpen && (
-        <div className="notif-panel" role="dialog" aria-label="Notifications">
-          {notifications.length === 0 && <div className="empty">No notifications yet</div>}
+        <div className="notif-panel" role="dialog" aria-label={t('Notifications')}>
+          {notifications.length === 0 && <div className="empty">{t('No notifications yet')}</div>}
           {notifications.map((n) => (
             <div key={n.id} className={`notif-item ${n.read_at ? '' : 'unread'}`}>
               {n.type === 'complaint_reply' && <>The dean replied to your complaint (status: {n.payload.status}).</>}

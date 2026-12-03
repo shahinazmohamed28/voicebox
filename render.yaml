@@ -20,3 +20,9 @@ services:
         sync: false
       - key: BCRYPT_ROUNDS
         value: "12"
+      - key: EMAIL_FROM
+        value: VoiceBox <no-reply@voicebox.dev>
+      - key: RESEND_API_KEY
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false

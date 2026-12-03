@@ -98,4 +98,22 @@ describe('admin & misc', () => {
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('NOT_FOUND');
   });
+
+  test('25. markup in subject and body is stripped before storage', async () => {
+    await createUser('student', 'markup@voicebox.dev');
+    const token = (await login('markup@voicebox.dev')).token;
+    const res = await agent()
+      .post('/api/v1/complaints')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        category: 'other',
+        subject: '<img src=x onerror=alert(1)>Broken lab',
+        body: '<script>alert(1)</script>The lab machines are all broken.',
+      });
+    expect(res.status).toBe(201);
+    const row = await db.query('SELECT subject, body FROM complaints ORDER BY id DESC LIMIT 1');
+    expect(row.rows[0].subject).not.toContain('<');
+    expect(row.rows[0].body).not.toContain('<script>');
+    expect(row.rows[0].body).toContain('lab machines');
+  });
 });

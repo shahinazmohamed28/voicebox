@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
+import { useI18n } from '../i18n';
 import { LogoMark } from '../components/Layout';
 
 export default function Register() {
   const { register } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'student' });
+  const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -15,13 +17,13 @@ export default function Register() {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    if (form.name.trim().length < 2) return setError('Please enter your full name');
+    if (form.name.trim().length < 2) return setError(t('Please enter your full name'));
     if (form.password.length < 8 || !/[a-zA-Z]/.test(form.password) || !/[0-9]/.test(form.password)) {
-      return setError('Password must be 8+ characters with letters and numbers');
+      return setError(t('Password must be 8+ characters with letters and numbers'));
     }
     setBusy(true);
     try {
-      const user = await register(form.name, form.email, form.password, form.role);
+      const user = await register(form.name, form.email, form.password);
       navigate(user.role === 'student' ? '/feedback' : '/dashboard');
     } catch (err) {
       setError(err.message);
@@ -36,42 +38,35 @@ export default function Register() {
         <aside className="auth-aside">
           <div>
             <LogoMark size={44} />
-            <h2>Join your campus on VoiceBox.</h2>
-            <p>Students and lecturers can self-register. Dean and admin accounts are created by admins.</p>
+            <h2>{t('Join your campus on VoiceBox.')}</h2>
+            <p>{t('Students can self-register. Lecturer, dean and admin accounts are created by an administrator.')}</p>
           </div>
           <ul className="auth-points">
-            <li><span className="tick">✓</span><div><b>Rate your courses</b><span>Once per course, per semester — always anonymous.</span></div></li>
-            <li><span className="tick">✓</span><div><b>Report serious issues</b><span>Complaints reach the dean, never your lecturer.</span></div></li>
-            <li><span className="tick">✓</span><div><b>Lecturers grow</b><span>Clear dashboards, zero exposure of students.</span></div></li>
+            <li><span className="tick">✓</span><div><b>{t('Rate your courses')}</b><span>{t('Once per course, per semester — always anonymous.')}</span></div></li>
+            <li><span className="tick">✓</span><div><b>{t('Report serious issues')}</b><span>{t('Complaints reach the dean, never your lecturer.')}</span></div></li>
+            <li><span className="tick">✓</span><div><b>{t('Lecturers grow')}</b><span>{t('Clear dashboards, zero exposure of students.')}</span></div></li>
           </ul>
         </aside>
         <form className="auth-form" onSubmit={submit}>
-          <h1>Create your account</h1>
-          <p className="sub">It takes less than a minute.</p>
+          <h1>{t('Create your account')}</h1>
+          <p className="sub">{t('It takes less than a minute.')}</p>
           {error && <div className="form-error" role="alert">{error}</div>}
           <label className="field">
-            <span>Full name</span>
+            <span>{t('Full name')}</span>
             <input type="text" value={form.name} onChange={set('name')} required />
           </label>
           <label className="field">
-            <span>Email</span>
+            <span>{t('Email')}</span>
             <input type="email" value={form.email} onChange={set('email')} autoComplete="email" required />
           </label>
           <label className="field">
-            <span>Password</span>
+            <span>{t('Password')}</span>
             <input type="password" value={form.password} onChange={set('password')} autoComplete="new-password" required />
-            <span className="hint">At least 8 characters, with letters and numbers.</span>
+            <span className="hint">{t('At least 8 characters, with letters and numbers.')}</span>
           </label>
-          <label className="field">
-            <span>I am a</span>
-            <select value={form.role} onChange={set('role')}>
-              <option value="student">Student</option>
-              <option value="lecturer">Lecturer / TA</option>
-            </select>
-          </label>
-          <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
+          <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? t('Creating…') : t('Create account')}</button>
           <p className="hint" style={{ textAlign: 'center', marginTop: 18 }}>
-            Already registered? <Link to="/login">Log in</Link>
+            {t('Already registered?')} <Link to="/login">{t('Log in')}</Link>
           </p>
         </form>
       </div>

@@ -3,12 +3,20 @@ const helmet = require('helmet');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
+const pinoHttp = require('pino-http');
+const fs = require('fs');
+const path = require('path');
+const yaml = require('js-yaml');
+const swaggerUi = require('swagger-ui-express');
 const config = require('./config');
+const db = require('./db');
+const logger = require('./logger');
 const { errorHandler, notFound } = require('./middleware/errors');
 
 function createApp() {
   const app = express();
   app.set('trust proxy', 1);
+  app.use(pinoHttp({ logger, autoLogging: config.env !== 'test' }));
   app.use(helmet());
   app.use(
     cors({
@@ -25,14 +33,34 @@ function createApp() {
     rateLimit({
       windowMs: 15 * 60 * 1000,
       limit: 600,
+      skip: () => config.env === 'test',
       standardHeaders: true,
       legacyHeaders: false,
     })
   );
 
+  // Health check used by the hosting platform and the uptime pinger: it has to
+  // prove the database is reachable, not just that the process is alive.
   app.get('/api/health', async (req, res) => {
-    res.json({ status: 'ok', uptime: process.uptime(), time: new Date().toISOString() });
+    try {
+      await db.query('SELECT 1');
+      res.json({ status: 'ok', db: 'up', uptime: process.uptime(), time: new Date().toISOString() });
+    } catch (err) {
+      res.status(503).json({ status: 'error', db: 'down', time: new Date().toISOString() });
+    }
   });
+
+  // Interactive API reference, generated from docs/openapi.yaml.
+  let openapiSpec = null;
+  try {
+    openapiSpec = yaml.load(fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'openapi.yaml'), 'utf8'));
+  } catch (err) {
+    logger.warn({ err }, 'docs/openapi.yaml not readable: /api/docs is disabled');
+  }
+  if (openapiSpec) {
+    app.get('/api/docs.json', (req, res) => res.json(openapiSpec));
+    app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec, { customSiteTitle: 'VoiceBox API reference' }));
+  }
 
   app.use('/api/v1/auth', require('./routes/auth'));
   app.use('/api/v1/catalog', require('./routes/catalog'));

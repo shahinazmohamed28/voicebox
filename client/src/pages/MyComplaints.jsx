@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { useI18n } from '../i18n';
+import { useToast } from '../components/Toast';
 
-const CATEGORY_LABELS = {
-  inappropriate_conduct: 'Inappropriate conduct',
-  grading_unfairness: 'Grading unfairness',
-  discrimination: 'Discrimination',
-  other: 'Other',
-};
+const CATEGORY_KEYS = ['inappropriate_conduct', 'grading_unfairness', 'discrimination', 'other'];
 
 export default function MyComplaints() {
+  const { t, categoryLabel, statusLabel } = useI18n();
+  const toast = useToast();
   const [courses, setCourses] = useState([]);
   const [list, setList] = useState([]);
   const [form, setForm] = useState({ category: 'grading_unfairness', subject: '', body: '', courseId: '', lecturerId: '' });
@@ -30,8 +29,8 @@ export default function MyComplaints() {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    if (form.subject.trim().length < 4) return setError('Subject is too short');
-    if (form.body.trim().length < 10) return setError('Please describe the issue in at least 10 characters');
+    if (form.subject.trim().length < 4) return setError(t('Subject is too short'));
+    if (form.body.trim().length < 10) return setError(t('Please describe the issue in at least 10 characters'));
     setBusy(true);
     try {
       const data = new FormData();
@@ -42,8 +41,10 @@ export default function MyComplaints() {
       setForm({ category: 'grading_unfairness', subject: '', body: '', courseId: '', lecturerId: '' });
       setFile(null);
       load();
+      toast.push(t('✅ Complaint submitted — save this code'));
     } catch (err) {
       setError(err.message);
+      toast.push(err.message, 'error');
     } finally {
       setBusy(false);
     }
@@ -51,47 +52,47 @@ export default function MyComplaints() {
 
   return (
     <div className="page">
-      <h1 className="page-title">My complaints</h1>
-      <p className="page-sub">Complaints go to the dean only. Save the tracking code — it is the only way to follow the case.</p>
+      <h1 className="page-title">{t('My complaints')}</h1>
+      <p className="page-sub">{t('Complaints go to the dean only. Save the tracking code — it is the only way to follow the case.')}</p>
 
       {code && (
         <div className="card" style={{ marginBottom: 22, borderColor: 'var(--ok)' }}>
-          <h3>✅ Complaint submitted — save this code</h3>
-          <p style={{ color: 'var(--muted)', margin: '0 0 6px' }}>It is shown once and stored only as a hash. Use it on the tracking page to read the dean's replies.</p>
+          <h3>{t('✅ Complaint submitted — save this code')}</h3>
+          <p style={{ color: 'var(--muted)', margin: '0 0 6px' }}>{t("It is shown once and stored only as a hash. Use it on the tracking page to read the dean's replies.")}</p>
           <div className="tracking-code">{code}</div>
-          <Link className="btn btn-ghost" to="/track">Track it now</Link>
+          <Link className="btn btn-ghost" to="/track">{t('Track it now')}</Link>
         </div>
       )}
 
       <div className="grid cols-2">
         <form className="card" onSubmit={submit}>
-          <h3>File a new complaint</h3>
+          <h3>{t('File a new complaint')}</h3>
           {error && <div className="form-error" role="alert">{error}</div>}
           <label className="field">
-            <span>Category</span>
+            <span>{t('Category')}</span>
             <select value={form.category} onChange={set('category')}>
-              {Object.entries(CATEGORY_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {CATEGORY_KEYS.map((v) => <option key={v} value={v}>{categoryLabel(v)}</option>)}
             </select>
           </label>
           <label className="field">
-            <span>Subject</span>
+            <span>{t('Subject')}</span>
             <input type="text" value={form.subject} onChange={set('subject')} maxLength={140} required />
           </label>
           <label className="field">
-            <span>What happened?</span>
+            <span>{t('What happened?')}</span>
             <textarea value={form.body} onChange={set('body')} maxLength={4000} required />
-            <span className="hint">Do not write your name — the dean never sees who filed it.</span>
+            <span className="hint">{t('Do not write your name — the dean never sees who filed it.')}</span>
           </label>
           <div className="grid cols-2">
             <label className="field">
-              <span>Related course (optional)</span>
+              <span>{t('Related course (optional)')}</span>
               <select value={form.courseId} onChange={(e) => setForm((f) => ({ ...f, courseId: e.target.value, lecturerId: '' }))}>
                 <option value="">—</option>
                 {courses.map((c) => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}
               </select>
             </label>
             <label className="field">
-              <span>Related lecturer (optional)</span>
+              <span>{t('Related lecturer (optional)')}</span>
               <select value={form.lecturerId} onChange={set('lecturerId')} disabled={!course}>
                 <option value="">—</option>
                 {course?.lecturers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
@@ -99,15 +100,15 @@ export default function MyComplaints() {
             </label>
           </div>
           <label className="field">
-            <span>Evidence (optional, image or PDF)</span>
+            <span>{t('Evidence (optional, image or PDF)')}</span>
             <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => setFile(e.target.files[0] || null)} />
           </label>
-          <button className="btn btn-primary" disabled={busy}>{busy ? 'Submitting…' : 'Submit to the dean'}</button>
+          <button className="btn btn-primary" disabled={busy}>{busy ? t('Submitting…') : t('Submit to the dean')}</button>
         </form>
 
         <div className="card">
-          <h3>History</h3>
-          {list.length === 0 && <div className="empty">No complaints yet</div>}
+          <h3>{t('History')}</h3>
+          {list.length === 0 && <div className="empty">{t('No complaints yet')}</div>}
           <div className="table-wrap">
             <table className="data">
               <tbody>
@@ -115,15 +116,15 @@ export default function MyComplaints() {
                   <tr key={c.id}>
                     <td>
                       <strong>{c.subject}</strong>
-                      <div className="hint">{CATEGORY_LABELS[c.category]} · {new Date(c.created_at).toLocaleDateString()}</div>
+                      <div className="hint">{categoryLabel(c.category)} · {new Date(c.created_at).toLocaleDateString()}</div>
                     </td>
-                    <td><span className={`badge ${c.status}`}>{c.status.replace('_', ' ')}</span></td>
+                    <td><span className={`badge ${c.status}`}>{statusLabel(c.status)}</span></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="hint">Open <Link to="/track">Track a complaint</Link> with your code to read replies.</p>
+          <p className="hint">{t('Open')} <Link to="/track">{t('Track a complaint')}</Link> {t('with your code to read replies.')}</p>
         </div>
       </div>
     </div>

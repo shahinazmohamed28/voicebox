@@ -2,6 +2,7 @@ const http = require('http');
 const jwt = require('jsonwebtoken');
 const { WebSocketServer } = require('ws');
 const config = require('./config');
+const logger = require('./logger');
 const db = require('./db');
 const { createApp } = require('./app');
 const { addClient, removeClient } = require('./ws');
@@ -29,7 +30,7 @@ wss.on('connection', (socket, req) => {
 if (config.env !== 'test') startJobs();
 
 server.listen(config.port, () => {
-  console.log(`VoiceBox API listening on :${config.port}`);
+  logger.info({ port: config.port, env: config.env }, 'VoiceBox API listening');
 });
 
 async function shutdown() {

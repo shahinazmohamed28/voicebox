@@ -1,0 +1,384 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+
+/**
+ * Lightweight bilingual layer: English is the source language, Arabic is a
+ * dictionary keyed by the English text. A missing key falls back to English
+ * instead of showing a raw key, so a partially translated screen still reads
+ * properly.
+ */
+
+const AR = {
+  // ---- shell ----
+  'Give Feedback': 'أضف تقييمًا',
+  'My Complaints': 'شكاواي',
+  'Track a Complaint': 'تابع شكوى',
+  'My Dashboard': 'لوحة أدائي',
+  'Complaints Inbox': 'صندوق الشكاوى',
+  'Admin Panel': 'لوحة الإدارة',
+  'Log out': 'تسجيل الخروج',
+  'Log in': 'تسجيل الدخول',
+  'Notifications': 'الإشعارات',
+  'No notifications yet': 'لا توجد إشعارات بعد',
+  'Main': 'القائمة الرئيسية',
+  'How anonymity works': 'كيف يعمل السرية',
+  'Language': 'اللغة',
+
+  // ---- landing ----
+  '🎓 Built for universities · anonymous by design': '🎓 مصمّم للجامعات · سري بطبيعته',
+  'Your voice matters.': 'صوتك مهم.',
+  'Your identity stays hidden.': 'وهويتك تبقى مخفية.',
+  'VoiceBox gives students a safe, structured way to rate their lecturers and report serious issues to the dean — with complete anonymity, guaranteed by design.':
+    'VoiceBox يمنح الطلاب طريقة آمنة ومنظّمة لتقييم أساتذتهم والإبلاغ عن المشكلات الجدية إلى العميد — بسرية كاملة مضمونة في تصميم النظام نفسه.',
+  'Open your workspace': 'افتح مساحتك',
+  'Create an account': 'أنشئ حسابًا',
+  'Track a complaint': 'تابع شكوى',
+  '4 roles': '٤ أدوار',
+  'student · lecturer · dean · admin': 'طالب · مدرّس · عميد · مدير نظام',
+  '100% anonymous': 'سرية ١٠٠٪',
+  'no student data stored with feedback': 'لا تُحفظ أي بيانات طالب مع التقييم',
+  'Live replies': 'ردود فورية',
+  'real-time dean notifications': 'إشعارات فورية من العميد',
+  'How it works': 'كيف يعمل',
+  'Three steps between a student and a better classroom — and nobody ever learns who spoke.':
+    'ثلاث خطوات بين الطالب ومحاضرة أفضل — ولا أحد يعرف من تحدّث.',
+  'Rate a course': 'قيّم المادة',
+  'Students score lecturers on clarity, speed, interaction and organization — once per course, per semester.':
+    'يقيّم الطلاب المدرّس في الوضوح والسرعة والتفاعل والتنظيم — مرة واحدة لكل مادة في كل فصل دراسي.',
+  'Lecturers improve': 'المدرّس يتحسّن',
+  'Dashboards turn hundreds of anonymous ratings into trends, category averages and the issues mentioned most.':
+    'تحوّل اللوحات مئات التقييمات المجهولة إلى اتجاهات ومتوسطات لكل معيار وأكثر الملاحظات تكرارًا.',
+  'Deans act': 'العميد يتصرّف',
+  'Serious issues reach the dean privately. A random tracking code keeps the conversation two-way, still anonymous.':
+    'المشكلات الجدية تصل للعميد بشكل خاص، وكود متابعة عشوائي يُبقي الحوار ثنائي الاتجاه وبلا هوية.',
+  'Why VoiceBox is different': 'لماذا VoiceBox مختلف',
+  'Anonymity is not a promise in a settings page — it is how the database is designed.':
+    'السرية ليست وعدًا في صفحة إعدادات — إنها طريقة تصميم قاعدة البيانات.',
+  'Anonymous by design': 'سري بالتصميم',
+  'Feedback and complaint rows contain no student reference at all — not even the admin can see who wrote what.':
+    'صفوف التقييمات والشكاوى لا تحتوي أي إشارة إلى الطالب — ولا حتى مدير النظام يستطيع معرفة من كتب ماذا.',
+  'Dashboards that teach': 'لوحات تفيد فعلًا',
+  'Lecturers see category averages, semester-over-semester trends and the issues mentioned most.':
+    'يرى المدرّس متوسطات كل معيار، والاتجاه بين الفصول، وأكثر الملاحظات تكرارًا.',
+  'Two-way, still anonymous': 'حوار ثنائي وسري',
+  "A random tracking code lets you follow your complaint and read the dean's replies — no identity needed.":
+    'كود متابعة عشوائي يتيح لك متابعة شكواك وقراءة ردود العميد — دون أي هوية.',
+  'Ready to be heard?': 'جاهز أن يُسمع صوتك؟',
+  'Your feedback shapes next semester — and your name stays out of it.':
+    'تقييمك يصنع الفصل القادم — واسمك يبقى بعيدًا عنه.',
+  'Get started free': 'ابدأ مجانًا',
+  'Anonymous academic feedback & complaints · graduation capstone project':
+    'تقييمات وشكاوى أكاديمية مجهولة · مشروع تخرّج',
+  'Read how anonymity works': 'اقرأ كيف تعمل السرية',
+
+  // ---- auth ----
+  'Honest feedback needs a safe place.': 'التقييم الصادق يحتاج مكانًا آمنًا.',
+  'VoiceBox keeps every rating and complaint anonymous — by design, not by promise.':
+    'VoiceBox يحفظ كل تقييم وشكوى بسرية — بالتصميم لا بالوعد.',
+  'No student reference is ever stored with feedback.': 'لا تُحفظ أي إشارة للطالب مع التقييم.',
+  'Track complaints privately': 'تابع الشكاوى بخصوصية',
+  "Follow the dean's replies with a random code.": 'تابع ردود العميد بكود عشوائي.',
+  'Data that improves teaching': 'بيانات تحسّن التدريس',
+  'Lecturers get trends, never names.': 'المدرّس يرى الاتجاهات، ولا يرى الأسماء أبدًا.',
+  'Welcome back': 'أهلًا بعودتك',
+  'Log in to your VoiceBox account.': 'سجّل الدخول إلى حسابك في VoiceBox.',
+  'Email': 'البريد الإلكتروني',
+  'Password': 'كلمة المرور',
+  'Logging in…': 'جارٍ تسجيل الدخول…',
+  'New here?': 'أول مرة هنا؟',
+  'Please enter a valid email address': 'أدخل بريدًا إلكترونيًا صحيحًا',
+  'Password must be at least 8 characters': 'كلمة المرور ٨ أحرف على الأقل',
+  'Join your campus on VoiceBox.': 'انضم إلى حرمك الجامعي على VoiceBox.',
+  'Students can self-register. Lecturer, dean and admin accounts are created by an administrator.':
+    'الطلاب يمكنهم التسجيل بأنفسهم. حسابات المدرّسين والعمداء والإدارة ينشئها المدير.',
+  'Rate your courses': 'قيّم موادك',
+  'Once per course, per semester — always anonymous.': 'مرة لكل مادة في كل فصل — وبسرية دائمًا.',
+  'Report serious issues': 'أبلغ عن المشكلات الجدية',
+  'Complaints reach the dean, never your lecturer.': 'الشكاوى تصل للعميد، ولا تصل للمدرّس أبدًا.',
+  'Lecturers grow': 'المدرّس يتطوّر',
+  'Clear dashboards, zero exposure of students.': 'لوحات واضحة، وصفر تعريض للطلاب.',
+  'Create your account': 'أنشئ حسابك',
+  'It takes less than a minute.': 'يستغرق أقل من دقيقة.',
+  'Full name': 'الاسم بالكامل',
+  'At least 8 characters, with letters and numbers.': '٨ أحرف على الأقل، بها حروف وأرقام.',
+  'Please enter your full name': 'أدخل اسمك بالكامل',
+  'Password must be 8+ characters with letters and numbers': 'كلمة المرور ٨ أحرف أو أكثر وبها حروف وأرقام',
+  'Creating…': 'جارٍ الإنشاء…',
+  'Already registered?': 'لديك حساب بالفعل؟',
+
+  // ---- student feedback ----
+  'Give feedback': 'أضف تقييمًا',
+  'Your rating is stored without any link to your identity. You can rate each lecturer/course once per semester.':
+    'تقييمك يُحفظ دون أي ربط بهويتك. يمكنك تقييم كل مدرّس/مادة مرة واحدة في الفصل.',
+  'Course': 'المادة',
+  'Choose a course…': 'اختر مادة…',
+  'Lecturer / TA': 'المدرّس / المعيد',
+  'Choose…': 'اختر…',
+  'You already submitted feedback for this course and lecturer this semester.':
+    'سبق أن قيّمت هذه المادة وهذا المدرّس في هذا الفصل.',
+  'Overall rating': 'التقييم العام',
+  'Explanation speed': 'سرعة الشرح',
+  'Clarity of the material': 'وضوح المادة',
+  'Interaction & engagement': 'التفاعل والمشاركة',
+  'Organization': 'التنظيم',
+  'Comment (optional)': 'تعليق (اختياري)',
+  'What went well? What should improve?': 'ما الذي كان جيدًا؟ وما الذي يحتاج تحسينًا؟',
+  'Abusive language is rejected automatically. Never include your name.':
+    'اللغة المسيئة تُرفض تلقائيًا. لا تكتب اسمك أبدًا.',
+  'Submitting…': 'جارٍ الإرسال…',
+  'Submit anonymously': 'أرسل بشكل مجهول',
+  'Please rate every category': 'قيّم كل معيار من فضلك',
+  'Thank you — feedback submitted anonymously': 'شكرًا لك — تم إرسال التقييم بشكل مجهول',
+  'Nothing in this submission can be traced back to you. The lecturer sees the rating, never the rater.':
+    'لا شيء في هذا التقييم يمكن ربطه بك. المدرّس يرى التقييم، ولا يرى من قيّمه.',
+  'Rate another course': 'قيّم مادة أخرى',
+
+  // ---- complaints ----
+  'My complaints': 'شكاواي',
+  'Complaints go to the dean only. Save the tracking code — it is the only way to follow the case.':
+    'الشكاوى تصل للعميد فقط. احفظ كود المتابعة — فهو الطريق الوحيد لمتابعة الشكوى.',
+  '✅ Complaint submitted — save this code': '✅ تم إرسال الشكوى — احفظ هذا الكود',
+  "It is shown once and stored only as a hash. Use it on the tracking page to read the dean's replies.":
+    'يُعرض مرة واحدة ويُحفظ كتجزئة فقط. استخدمه في صفحة المتابعة لقراءة ردود العميد.',
+  'Track it now': 'تابعها الآن',
+  'File a new complaint': 'قدّم شكوى جديدة',
+  'Category': 'التصنيف',
+  'Subject': 'الموضوع',
+  'What happened?': 'ماذا حدث؟',
+  'Do not write your name — the dean never sees who filed it.': 'لا تكتب اسمك — العميد لا يرى من قدّمها.',
+  'Related course (optional)': 'المادة المرتبطة (اختياري)',
+  'Related lecturer (optional)': 'المدرّس المرتبط (اختياري)',
+  'Evidence (optional, image or PDF)': 'مرفق (اختياري، صورة أو PDF)',
+  'Submit to the dean': 'أرسل إلى العميد',
+  'History': 'السجل',
+  'No complaints yet': 'لا توجد شكاوى بعد',
+  'Subject is too short': 'الموضوع قصير جدًا',
+  'Please describe the issue in at least 10 characters': 'اشرح المشكلة في ١٠ أحرف على الأقل',
+  'Open': 'افتح',
+  'with your code to read replies.': 'بالكود الخاص بك لقراءة الردود.',
+  'Inappropriate conduct': 'سلوك غير لائق',
+  'Grading unfairness': 'ظلم في التصحيح',
+  'Discrimination': 'تمييز',
+  'Other': 'أخرى',
+  'Enter the tracking code you received when you filed the complaint. No login needed.':
+    'أدخل كود المتابعة الذي حصلت عليه عند تقديم الشكوى. لا حاجة لتسجيل الدخول.',
+  'Tracking code': 'كود المتابعة',
+  'Checking…': 'جارٍ التحقق…',
+  'Check status': 'تحقّق من الحالة',
+  'Dean replies': 'ردود العميد',
+  'No replies yet — check back later.': 'لا ردود بعد — تحقّق لاحقًا.',
+  'Status set to': 'الحالة أصبحت',
+  'Filed': 'قُدّمت',
+  'new': 'جديد',
+  'under review': 'قيد المراجعة',
+  'resolved': 'تم الحل',
+  'escalated': 'مُصعّدة',
+
+  // ---- lecturer dashboard ----
+  'My feedback dashboard': 'لوحة تقييماتي',
+  'Anonymous ratings from your students. You can never see who wrote what — that is the point.':
+    'تقييمات مجهولة من طلابك. لا يمكنك أبدًا معرفة من كتب ماذا — وهذا هو المقصود.',
+  'Loading dashboard…': 'جارٍ تحميل اللوحة…',
+  'Results unlock at five responses': 'النتائج تُفتح عند خمسة تقييمات',
+  'You have': 'لديك',
+  'of': 'من',
+  'anonymous responses needed.': 'تقييمات مجهولة مطلوبة.',
+  'Showing averages or comments from a smaller group would make individual students identifiable, so VoiceBox keeps them hidden until the group is big enough.':
+    'عرض المتوسطات أو التعليقات من مجموعة أصغر يجعل الطلاب معرّفين، لذلك يخفيها VoiceBox حتى تصبح المجموعة كافية.',
+  'Responses': 'التقييمات',
+  'Overall average': 'المتوسط العام',
+  'Courses rated': 'المواد المقيّمة',
+  'Top mentioned issue': 'أكثر ملاحظة تكرارًا',
+  'Average per category': 'المتوسط لكل معيار',
+  'Semester-over-semester trend': 'الاتجاه بين الفصول',
+  'Per course': 'لكل مادة',
+  'Average': 'المتوسط',
+  'Most-mentioned issues (auto summary)': 'أكثر الملاحظات تكرارًا (ملخص تلقائي)',
+  'The weekly job has not computed summaries yet.': 'لم يحسب التقرير الأسبوعي الملخصات بعد.',
+  'Comments': 'التعليقات',
+  'All courses': 'كل المواد',
+  'All semesters': 'كل الفصول',
+  'No feedback matches these filters yet.': 'لا توجد تقييمات مطابقة لهذه الفلاتر.',
+  'Page': 'صفحة',
+  'Prev': 'السابق',
+  'Next': 'التالي',
+  'This view has': 'هذا العرض به',
+  'response': 'تقييم',
+  'responses': 'تقييمات',
+  'comments unlock at': 'التعليقات تُفتح عند',
+  'mention(s)': 'إشارة',
+
+  // ---- dean ----
+  'Dean — complaints inbox': 'العميد — صندوق الشكاوى',
+  "Only you can see complaints. The student's identity is never stored with the case.":
+    'أنت وحدك من يرى الشكاوى. هوية الطالب لا تُحفظ مع الشكوى أبدًا.',
+  'Total complaints': 'إجمالي الشكاوى',
+  'New': 'جديد',
+  'Under review': 'قيد المراجعة',
+  'Resolved': 'تم الحل',
+  'By category': 'حسب التصنيف',
+  'Complaints per week': 'الشكاوى أسبوعيًا',
+  'Most-complained lecturers': 'أكثر المدرّسين شكاوى',
+  'Inbox': 'الصندوق',
+  'Status': 'الحالة',
+  'All': 'الكل',
+  'No complaints match these filters 🎉': 'لا شكاوى مطابقة لهذه الفلاتر 🎉',
+  'Lecturer': 'المدرّس',
+  'View attached evidence ↗': 'عرض المرفق ↗',
+  'Your reply (the student reads it via the tracking code)': 'ردّك (يقرأه الطالب بكود المتابعة)',
+  'Set status': 'تعيين الحالة',
+  'Sending…': 'جارٍ الإرسال…',
+  'Send reply & notify student': 'أرسل الرد وأشعر الطالب',
+  'Close': 'إغلاق',
+
+  // ---- admin ----
+  'Admin panel': 'لوحة الإدارة',
+  'Manage courses, lecturers and accounts. Anonymity is structural: there is nothing here that reveals who wrote feedback or complaints.':
+    'إدارة المواد والمدرّسين والحسابات. السرية بنيوية: لا يوجد هنا ما يكشف من كتب التقييم أو الشكوى.',
+  'Accounts': 'الحسابات',
+  'Courses': 'المواد',
+  'Lecturers': 'المدرّسون',
+  'Students': 'الطلاب',
+  'Add a course': 'إضافة مادة',
+  'Code': 'الكود',
+  'Name': 'الاسم',
+  'Semester': 'الفصل الدراسي',
+  'Add course': 'أضف المادة',
+  'Temp password': 'كلمة مرور مؤقتة',
+  'Role': 'الدور',
+  'Admin': 'مدير النظام',
+  'Dean': 'عميد',
+  'Student': 'طالب',
+  'Assign lecturer to course': 'إسناد مدرّس لمادة',
+  'Assign': 'إسناد',
+  'Joined': 'تاريخ الانضمام',
+  'Delete': 'حذف',
+  'Course added': 'تمت إضافة المادة',
+  'Account created': 'تم إنشاء الحساب',
+  'Lecturer assigned': 'تم إسناد المدرّس',
+  'Delete this account?': 'حذف هذا الحساب؟',
+
+  // ---- anonymity explainer ----
+  'How VoiceBox keeps you anonymous': 'كيف يحفظ VoiceBox سرّيتك',
+  'Anonymity here is a property of the database, not a promise on a settings page. This page shows exactly what is stored and what can never be linked.':
+    'السرية هنا خاصية في قاعدة البيانات، وليست وعدًا في صفحة إعدادات. هذه الصفحة توضّح ما يُحفظ بالضبط وما لا يمكن ربطه أبدًا.',
+  'What is never stored': 'ما لا يُحفظ أبدًا',
+  'Feedback rows have no student column at all. A complaint stores only a hash of a random tracking code. No API returns an author, and no dashboard has a field to show one.':
+    'صفوف التقييم لا تحتوي أي عمود للطالب. الشكوى تحفظ تجزئة كود عشوائي فقط. لا يوجد API يعيد كاتبًا، ولا لوحة فيها حقل لعرضه.',
+  'Timestamps are day-precise': 'الطوابع الزمنية بدقة اليوم فقط',
+  'Both feedback tables store the day, not the millisecond, so a submission record cannot be lined up against a feedback row to identify who wrote it.':
+    'جدولا التقييم يحفظان اليوم وليس الميلي ثانية، فلا يمكن مطابقة سجل الإرسال مع صف تقييم لمعرفة من كتبه.',
+  'Small groups stay hidden': 'المجموعات الصغيرة تبقى مخفية',
+  'A lecturer sees averages and comments only after five responses exist. Below that, one student would be the whole average.':
+    'لا يرى المدرّس المتوسطات والتعليقات إلا بعد خمسة تقييمات. أقل من ذلك يجعل طالبًا واحدًا هو المتوسط كله.',
+  'Photos lose their metadata': 'الصور تفقد بياناتها الوصفية',
+  'Uploaded evidence is stripped of EXIF, GPS and camera data before it is stored, so a photo cannot reveal where or when it was taken.':
+    'المرفقات تُنزع منها بيانات EXIF والموقع والكاميرا قبل الحفظ، فلا تكشف الصورة مكان أو وقت التقاطها.',
+  'Nothing to hide behind a login': 'لا شيء مخفي خلف تسجيل الدخول',
+  'Even an administrator with full database access sees ratings and complaints without any owner column to join on.':
+    'حتى مدير النظام بصلاحية كاملة على قاعدة البيانات يرى التقييمات والشكاوى دون أي عمود مالك يمكن الربط به.',
+  'Back to home': 'العودة للرئيسية',
+
+  // ---- email verification ----
+  'Your email is not verified yet.': 'بريدك الإلكتروني غير مُفعّل بعد.',
+  'Activate it so we can reach you about your account.': 'فعّله حتى نتمكن من التواصل معك بشأن حسابك.',
+  'Resend activation email': 'أعد إرسال رسالة التفعيل',
+  'Activation email sent — check your inbox.': 'تم إرسال رسالة التفعيل — تحقّق من بريدك.',
+  'Activation email created (no provider configured).': 'أُنشئ رابط التفعيل (لا يوجد مزوّد بريد مضبوط).',
+  'Open the activation link': 'افتح رابط التفعيل',
+  'Verifying your email…': 'جارٍ تفعيل بريدك…',
+  'Email verified — you can log in now.': 'تم تفعيل البريد — يمكنك الدخول الآن.',
+  'This activation link is invalid or has expired.': 'رابط التفعيل غير صحيح أو منتهي الصلاحية.',
+  'Log in and ask for a new activation email from the banner at the top.': 'سجّل الدخول واطلب رسالة تفعيل جديدة من الشريط أعلى الصفحة.',
+  'Go to login': 'اذهب لتسجيل الدخول',
+
+  'Page {page} of {pages}': 'صفحة {page} من {pages}',
+  'Grading': 'التصحيح',
+
+  // ---- chart axis (short labels) ----
+  'Overall': 'عام',
+  'Speed': 'السرعة',
+  'Clarity': 'الوضوح',
+  'Interaction': 'التفاعل',
+
+  // ---- 404 ----
+  'Page not found': 'الصفحة غير موجودة',
+  'The page you are looking for does not exist or was moved.': 'الصفحة التي تبحث عنها غير موجودة أو نُقلت.',
+  'Go to the homepage': 'اذهب للصفحة الرئيسية',
+};
+
+const I18nContext = createContext({
+  lang: 'en',
+  isRTL: false,
+  setLang: () => {},
+  t: (text) => text,
+  categoryLabel: (key) => key,
+  statusLabel: (key) => String(key || '').replace(/_/g, ' '),
+});
+
+export function I18nProvider({ children }) {
+  const [lang, setLang] = useState(() => {
+    try {
+      return localStorage.getItem('vb_lang') === 'ar' ? 'ar' : 'en';
+    } catch {
+      return 'en';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    try {
+      localStorage.setItem('vb_lang', lang);
+    } catch {
+      /* private mode: the choice just does not persist */
+    }
+  }, [lang]);
+
+  const t = useCallback(
+    (text, vars) => {
+      let out = lang === 'ar' ? AR[text] ?? text : text;
+      if (vars) {
+        for (const [key, value] of Object.entries(vars)) out = out.replace(`{${key}}`, value);
+      }
+      return out;
+    },
+    [lang]
+  );
+
+  const categoryLabel = useCallback(
+    (key) =>
+      t(
+        {
+          inappropriate_conduct: 'Inappropriate conduct',
+          grading_unfairness: 'Grading unfairness',
+          discrimination: 'Discrimination',
+          other: 'Other',
+        }[key] || key
+      ),
+    [t]
+  );
+
+  const statusLabel = useCallback(
+    (key) =>
+      t(
+        {
+          new: 'new',
+          under_review: 'under review',
+          resolved: 'resolved',
+          escalated: 'escalated',
+        }[key] || String(key || '').replace(/_/g, ' ')
+      ),
+    [t]
+  );
+
+  const value = useMemo(
+    () => ({ lang, isRTL: lang === 'ar', setLang, t, categoryLabel, statusLabel }),
+    [lang, t, categoryLabel, statusLabel]
+  );
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+}
+
+export function useI18n() {
+  return useContext(I18nContext);
+}

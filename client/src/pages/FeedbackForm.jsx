@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
+import { useI18n } from '../i18n';
 import StarRating from '../components/StarRating';
+import { useToast } from '../components/Toast';
 
 const CATEGORIES = [
   ['overallStars', 'Overall rating'],
@@ -10,12 +12,16 @@ const CATEGORIES = [
   ['organizationStars', 'Organization'],
 ];
 
+const EMPTY_RATINGS = { overallStars: 0, speedStars: 0, clarityStars: 0, interactionStars: 0, organizationStars: 0 };
+
 export default function FeedbackForm() {
+  const { t } = useI18n();
+  const toast = useToast();
   const [courses, setCourses] = useState([]);
   const [mine, setMine] = useState([]);
   const [courseId, setCourseId] = useState('');
   const [lecturerId, setLecturerId] = useState('');
-  const [ratings, setRatings] = useState({ overallStars: 0, speedStars: 0, clarityStars: 0, interactionStars: 0, organizationStars: 0 });
+  const [ratings, setRatings] = useState(EMPTY_RATINGS);
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
@@ -36,7 +42,7 @@ export default function FeedbackForm() {
     e.preventDefault();
     setError('');
     const missing = CATEGORIES.some(([k]) => !ratings[k]);
-    if (missing) return setError('Please rate every category');
+    if (missing) return setError(t('Please rate every category'));
     setBusy(true);
     try {
       await api('/feedback', {
@@ -50,8 +56,10 @@ export default function FeedbackForm() {
         },
       });
       setDone(true);
+      toast.push(t('Thank you — feedback submitted anonymously'));
     } catch (err) {
       setError(err.message);
+      toast.push(err.message, 'error');
     } finally {
       setBusy(false);
     }
@@ -62,12 +70,12 @@ export default function FeedbackForm() {
       <div className="page">
         <div className="card" style={{ textAlign: 'center', padding: 48 }}>
           <div style={{ fontSize: 44 }}>✅</div>
-          <h2>Thank you — feedback submitted anonymously</h2>
+          <h2>{t('Thank you — feedback submitted anonymously')}</h2>
           <p style={{ color: 'var(--muted)' }}>
-            Nothing in this submission can be traced back to you. The lecturer sees the rating, never the rater.
+            {t('Nothing in this submission can be traced back to you. The lecturer sees the rating, never the rater.')}
           </p>
-          <button className="btn btn-primary" onClick={() => { setDone(false); setComment(''); setRatings({ overallStars: 0, speedStars: 0, clarityStars: 0, interactionStars: 0, organizationStars: 0 }); setCourseId(''); setLecturerId(''); }}>
-            Rate another course
+          <button className="btn btn-primary" onClick={() => { setDone(false); setComment(''); setRatings(EMPTY_RATINGS); setCourseId(''); setLecturerId(''); }}>
+            {t('Rate another course')}
           </button>
         </div>
       </div>
@@ -76,42 +84,42 @@ export default function FeedbackForm() {
 
   return (
     <div className="page">
-      <h1 className="page-title">Give feedback</h1>
-      <p className="page-sub">Your rating is stored without any link to your identity. You can rate each lecturer/course once per semester.</p>
+      <h1 className="page-title">{t('Give feedback')}</h1>
+      <p className="page-sub">{t('Your rating is stored without any link to your identity. You can rate each lecturer/course once per semester.')}</p>
       <form className="card" onSubmit={submit}>
         {error && <div className="form-error" role="alert">{error}</div>}
         <div className="grid cols-2">
           <label className="field">
-            <span>Course</span>
+            <span>{t('Course')}</span>
             <select value={courseId} onChange={(e) => { setCourseId(e.target.value); setLecturerId(''); }} required>
-              <option value="">Choose a course…</option>
+              <option value="">{t('Choose a course…')}</option>
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>{c.code} — {c.name} ({c.semester})</option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span>Lecturer / TA</span>
+            <span>{t('Lecturer / TA')}</span>
             <select value={lecturerId} onChange={(e) => setLecturerId(e.target.value)} required disabled={!course}>
-              <option value="">Choose…</option>
+              <option value="">{t('Choose…')}</option>
               {course?.lecturers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           </label>
         </div>
         {alreadySubmitted && (
-          <div className="form-error">You already submitted feedback for this course and lecturer this semester.</div>
+          <div className="form-error">{t('You already submitted feedback for this course and lecturer this semester.')}</div>
         )}
         <div className="grid cols-2">
           {CATEGORIES.map(([key, label]) => (
-            <StarRating key={key} label={label} value={ratings[key]} onChange={(v) => setRatings((r) => ({ ...r, [key]: v }))} />
+            <StarRating key={key} label={t(label)} value={ratings[key]} onChange={(v) => setRatings((r) => ({ ...r, [key]: v }))} />
           ))}
         </div>
         <label className="field">
-          <span>Comment (optional)</span>
-          <textarea value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} placeholder="What went well? What should improve?" />
-          <span className="hint">Abusive language is rejected automatically. Never include your name.</span>
+          <span>{t('Comment (optional)')}</span>
+          <textarea value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} placeholder={t('What went well? What should improve?')} />
+          <span className="hint">{t('Abusive language is rejected automatically. Never include your name.')}</span>
         </label>
-        <button className="btn btn-primary" disabled={busy || alreadySubmitted}>{busy ? 'Submitting…' : 'Submit anonymously'}</button>
+        <button className="btn btn-primary" disabled={busy || alreadySubmitted}>{busy ? t('Submitting…') : t('Submit anonymously')}</button>
       </form>
     </div>
   );

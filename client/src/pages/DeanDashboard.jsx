@@ -4,14 +4,12 @@ import {
   XAxis, YAxis, Tooltip, CartesianGrid, Legend,
 } from 'recharts';
 import { api } from '../api';
+import { useI18n } from '../i18n';
+import { useToast } from '../components/Toast';
+import { SkeletonPage } from '../components/Skeleton';
 import { TIP_STYLE, TIP_LABEL_STYLE, TIP_ITEM_STYLE, CURSOR_STYLE, AXIS_TICK, GRID_STROKE, barGradient } from '../components/chartTheme';
 
-const CATEGORY_LABELS = {
-  inappropriate_conduct: 'Inappropriate conduct',
-  grading_unfairness: 'Grading unfairness',
-  discrimination: 'Discrimination',
-  other: 'Other',
-};
+const CATEGORY_KEYS = ['inappropriate_conduct', 'grading_unfairness', 'discrimination', 'other'];
 const COLORS = ['#6d5bf0', '#06b6d4', '#f59e0b', '#c026d3'];
 
 function StatCard({ icon, variant, label, children }) {
@@ -27,6 +25,8 @@ function StatCard({ icon, variant, label, children }) {
 }
 
 export default function DeanDashboard() {
+  const { t, categoryLabel, statusLabel } = useI18n();
+  const toast = useToast();
   const [stats, setStats] = useState(null);
   const [filters, setFilters] = useState({ status: '', category: '' });
   const [page, setPage] = useState(1);
@@ -58,8 +58,10 @@ export default function DeanDashboard() {
       setReply({ message: '', newStatus: 'under_review' });
       loadInbox();
       api('/dean/stats').then(setStats).catch(() => {});
+      toast.push(t('Send reply & notify student'));
     } catch (err) {
       setError(err.message);
+      toast.push(err.message, 'error');
     } finally {
       setBusy(false);
     }
@@ -68,49 +70,52 @@ export default function DeanDashboard() {
   const pages = Math.max(1, Math.ceil(inbox.total / inbox.limit));
   const statusCount = (s) => stats?.byStatus.find((r) => r.status === s)?.n ?? 0;
   const total = stats ? stats.byStatus.reduce((a, r) => a + r.n, 0) : 0;
+  const categoryData = (stats?.byCategory || []).map((r) => ({ ...r, label: categoryLabel(r.category) }));
 
   return (
     <div className="page">
-      <h1 className="page-title">Dean — complaints inbox</h1>
-      <p className="page-sub">Only you can see complaints. The student's identity is never stored with the case.</p>
+      <h1 className="page-title">{t('Dean — complaints inbox')}</h1>
+      <p className="page-sub">{t("Only you can see complaints. The student's identity is never stored with the case.")}</p>
       {error && <div className="form-error">{error}</div>}
 
-      {stats && (
+      {!stats ? (
+        <SkeletonPage />
+      ) : (
         <>
           <div className="grid cols-4">
-            <StatCard icon="📥" label="Total complaints">{total}</StatCard>
-            <StatCard icon="🆕" variant="v2" label="New">{statusCount('new')}</StatCard>
-            <StatCard icon="🕐" variant="v4" label="Under review">{statusCount('under_review')}</StatCard>
-            <StatCard icon="✅" variant="v3" label="Resolved">{statusCount('resolved')}</StatCard>
+            <StatCard icon="📥" label={t('Total complaints')}>{total}</StatCard>
+            <StatCard icon="🆕" variant="v2" label={t('New')}>{statusCount('new')}</StatCard>
+            <StatCard icon="🕐" variant="v4" label={t('Under review')}>{statusCount('under_review')}</StatCard>
+            <StatCard icon="✅" variant="v3" label={t('Resolved')}>{statusCount('resolved')}</StatCard>
           </div>
 
           <div className="grid cols-3" style={{ marginTop: 18 }}>
             <div className="card">
-              <h3>By category</h3>
+              <h3>{t('By category')}</h3>
               <ResponsiveContainer width="100%" height={220}>
                 <PieChart>
-                  <Pie data={stats.byCategory} dataKey="n" nameKey="category" outerRadius={80} innerRadius={46} paddingAngle={3} isAnimationActive={false}>
-                    {stats.byCategory.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                  <Pie data={categoryData} dataKey="n" nameKey="label" outerRadius={80} innerRadius={46} paddingAngle={3} isAnimationActive={false}>
+                    {categoryData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                   </Pie>
-                  <Tooltip contentStyle={TIP_STYLE} labelStyle={TIP_LABEL_STYLE} itemStyle={TIP_ITEM_STYLE} formatter={(value, name) => [value, CATEGORY_LABELS[name] || name]} />
-                  <Legend formatter={(v) => CATEGORY_LABELS[v] || v} />
+                  <Tooltip contentStyle={TIP_STYLE} labelStyle={TIP_LABEL_STYLE} itemStyle={TIP_ITEM_STYLE} />
+                  <Legend />
                 </PieChart>
               </ResponsiveContainer>
             </div>
             <div className="card">
-              <h3>Complaints per week</h3>
+              <h3>{t('Complaints per week')}</h3>
               <ResponsiveContainer width="100%" height={220}>
                 <LineChart data={stats.overTime}>
                   <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} vertical={false} />
                   <XAxis dataKey="week" tick={{ ...AXIS_TICK, fontSize: 11 }} axisLine={false} tickLine={false} />
                   <YAxis allowDecimals={false} tick={AXIS_TICK} axisLine={false} tickLine={false} />
                   <Tooltip contentStyle={TIP_STYLE} labelStyle={TIP_LABEL_STYLE} itemStyle={TIP_ITEM_STYLE} />
-                  <Line type="monotone" dataKey="n" stroke="#6d5bf0" strokeWidth={3} dot={{ r: 4, fill: '#6d5bf0', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} name="Complaints" isAnimationActive={false} />
+                  <Line type="monotone" dataKey="n" stroke="#6d5bf0" strokeWidth={3} dot={{ r: 4, fill: '#6d5bf0', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} name={t('Total complaints')} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
             <div className="card">
-              <h3>Most-complained lecturers</h3>
+              <h3>{t('Most-complained lecturers')}</h3>
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={stats.byLecturer} layout="vertical">
                   {barGradient('deanBar', '#22d3ee', '#0ea5e9')}
@@ -118,7 +123,7 @@ export default function DeanDashboard() {
                   <XAxis type="number" allowDecimals={false} tick={AXIS_TICK} axisLine={false} tickLine={false} />
                   <YAxis type="category" dataKey="name" width={110} tick={AXIS_TICK} axisLine={false} tickLine={false} />
                   <Tooltip contentStyle={TIP_STYLE} labelStyle={TIP_LABEL_STYLE} itemStyle={TIP_ITEM_STYLE} cursor={CURSOR_STYLE} />
-                  <Bar dataKey="n" fill="url(#deanBar)" radius={[0, 8, 8, 0]} name="Complaints" maxBarSize={26} isAnimationActive={false} />
+                  <Bar dataKey="n" fill="url(#deanBar)" radius={[0, 8, 8, 0]} name={t('Total complaints')} maxBarSize={26} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -127,45 +132,45 @@ export default function DeanDashboard() {
       )}
 
       <div className="card" style={{ marginTop: 18 }}>
-        <h3>Inbox</h3>
+        <h3>{t('Inbox')}</h3>
         <div className="filters">
-          <label>Status
+          <label>{t('Status')}
             <select value={filters.status} onChange={(e) => { setPage(1); setFilters((f) => ({ ...f, status: e.target.value })); }}>
-              <option value="">All</option>
-              <option value="new">New</option>
-              <option value="under_review">Under review</option>
-              <option value="resolved">Resolved</option>
+              <option value="">{t('All')}</option>
+              <option value="new">{t('New')}</option>
+              <option value="under_review">{t('Under review')}</option>
+              <option value="resolved">{t('Resolved')}</option>
             </select>
           </label>
-          <label>Category
+          <label>{t('Category')}
             <select value={filters.category} onChange={(e) => { setPage(1); setFilters((f) => ({ ...f, category: e.target.value })); }}>
-              <option value="">All</option>
-              {Object.entries(CATEGORY_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              <option value="">{t('All')}</option>
+              {CATEGORY_KEYS.map((v) => <option key={v} value={v}>{categoryLabel(v)}</option>)}
             </select>
           </label>
         </div>
-        {inbox.data.length === 0 && <div className="empty">No complaints match these filters 🎉</div>}
+        {inbox.data.length === 0 && <div className="empty">{t('No complaints match these filters 🎉')}</div>}
         <div className="table-wrap">
           <table className="data">
-            <thead><tr><th>Subject</th><th>Category</th><th>Lecturer</th><th>Status</th><th>Filed</th><th></th></tr></thead>
+            <thead><tr><th>{t('Subject')}</th><th>{t('Category')}</th><th>{t('Lecturer')}</th><th>{t('Status')}</th><th>{t('Filed')}</th><th></th></tr></thead>
             <tbody>
               {inbox.data.map((c) => (
                 <tr key={c.id}>
-                  <td><strong>{c.subject}</strong>{c.escalated && <span className="badge escalated">escalated</span>}</td>
-                  <td>{CATEGORY_LABELS[c.category]}</td>
+                  <td><strong>{c.subject}</strong>{c.escalated && <span className="badge escalated">{t('escalated')}</span>}</td>
+                  <td>{categoryLabel(c.category)}</td>
                   <td>{c.lecturer_name || '—'}{c.course_code ? ` (${c.course_code})` : ''}</td>
-                  <td><span className={`badge ${c.status}`}>{c.status.replace('_', ' ')}</span></td>
+                  <td><span className={`badge ${c.status}`}>{statusLabel(c.status)}</span></td>
                   <td>{new Date(c.created_at).toLocaleDateString()}</td>
-                  <td><button className="btn btn-ghost" onClick={() => setSelected(c)}>Open</button></td>
+                  <td><button className="btn btn-ghost" onClick={() => setSelected(c)}>{t('Open')}</button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <div className="pager">
-          <button className="btn btn-ghost" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>← Prev</button>
-          <span>Page {page} of {pages}</span>
-          <button className="btn btn-ghost" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Next →</button>
+          <button className="btn btn-ghost" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>← {t('Prev')}</button>
+          <span>{t('Page {page} of {pages}', { page, pages })}</span>
+          <button className="btn btn-ghost" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>{t('Next')} →</button>
         </div>
       </div>
 
@@ -174,23 +179,23 @@ export default function DeanDashboard() {
           <h3>{selected.subject}</h3>
           <p>{selected.body}</p>
           {selected.attachment_url && (
-            <p><a href={selected.attachment_url} target="_blank" rel="noreferrer">View attached evidence ↗</a></p>
+            <p><a href={selected.attachment_url} target="_blank" rel="noreferrer">{t('View attached evidence ↗')}</a></p>
           )}
           <form onSubmit={respond}>
             <label className="field">
-              <span>Your reply (the student reads it via the tracking code)</span>
+              <span>{t('Your reply (the student reads it via the tracking code)')}</span>
               <textarea value={reply.message} onChange={(e) => setReply((r) => ({ ...r, message: e.target.value }))} required />
             </label>
             <label className="field">
-              <span>Set status</span>
+              <span>{t('Set status')}</span>
               <select value={reply.newStatus} onChange={(e) => setReply((r) => ({ ...r, newStatus: e.target.value }))}>
-                <option value="under_review">Under review</option>
-                <option value="resolved">Resolved</option>
+                <option value="under_review">{t('Under review')}</option>
+                <option value="resolved">{t('Resolved')}</option>
               </select>
             </label>
             <div style={{ display: 'flex', gap: 10 }}>
-              <button className="btn btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Send reply & notify student'}</button>
-              <button type="button" className="btn btn-ghost" onClick={() => setSelected(null)}>Close</button>
+              <button className="btn btn-primary" disabled={busy}>{busy ? t('Sending…') : t('Send reply & notify student')}</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setSelected(null)}>{t('Close')}</button>
             </div>
           </form>
         </div>

@@ -1,117 +1,221 @@
 const bcrypt = require('bcryptjs');
 const db = require('./db');
 const config = require('./config');
+const logger = require('./logger');
 const { hashTrackingCode } = require('./utils/tokens');
 
-/** Realistic demo data. Idempotent-ish: aborts if users already exist. */
+/**
+ * Demo data. Large enough that every dashboard looks like a real semester:
+ * 19 accounts, 8 courses over three semesters, ~90 anonymous ratings and
+ * 15 complaints across every category and status.
+ *
+ * Deterministic: the same numbers every run, so screenshots and the defence
+ * demo look the same.
+ */
+
+// Tiny deterministic PRNG (mulberry32) - no dependency, no surprises.
+function rng(seed) {
+  let a = seed;
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = rng(20261203);
+const pick = (list) => list[Math.floor(rand() * list.length)];
+const between = (min, max) => min + Math.floor(rand() * (max - min + 1));
+
+const STUDENTS = [
+  'Yara Mostafa', 'Omar Khaled', 'Salma Adel', 'Ahmed Nabil', 'Nour Hassan',
+  'Mohamed Tarek', 'Habiba Youssef', 'Ali Gamal', 'Mariam Fathy', 'Hassan Ibrahim',
+  'Dina Sherif', 'Karim Fouad', 'Aya Mahmoud', 'Youssef Ragab',
+];
+
+const COMMENTS = [
+  'المحاضرة كويسة بس الشرح سريع شوية',
+  'Great explanation and very organized lectures',
+  'الشرح بسرعة كبيرة والمادة مش واضحة',
+  'Well structured, more interaction would help',
+  'المحتوى كويس بس التنظيم محتاج يتحسن',
+  'الدكتور بيشرح بسرعة جدا ومش بيسمح بالنقاش',
+  'Clear slides and fair grading, best course this semester',
+  'التفاعل كويس بس الأمثلة محتاجة تكون أوضح',
+  'Needs more interaction and slower pace',
+  'Excellent organization and very clear explanations',
+  'الامتحانات عادلة والتصحيح واضح',
+  'The labs are useful but the material moves fast',
+  'المادة صعبة بس الشرح بيخليها مفهومة',
+  'Recording the lectures would help a lot',
+  'التنظيم ممتاز والواجبات واضحة من الأول',
+  'More real examples from industry please',
+  'الشرح ممتاز والمحاضرة بتفاعل معانا',
+  'Sometimes the slides are too crowded to read',
+  'أفضل مادة في الترم، شكرا يا دكتور',
+  'Grading feedback comes late in the semester',
+];
+
+const COURSES = [
+  { code: 'CS101', name: 'Introduction to Programming', semester: 'Fall 2025' },
+  { code: 'CS210', name: 'Data Structures', semester: 'Spring 2026' },
+  { code: 'CS320', name: 'Operating Systems', semester: 'Spring 2026' },
+  { code: 'CS301', name: 'Database Systems', semester: 'Fall 2026' },
+  { code: 'CS305', name: 'Web Engineering', semester: 'Fall 2026' },
+  { code: 'CS330', name: 'Computer Networks', semester: 'Fall 2026' },
+  { code: 'CS401', name: 'Machine Learning', semester: 'Fall 2026' },
+  { code: 'CS410', name: 'Software Project', semester: 'Fall 2026' },
+];
+
+const COMPLAINTS = [
+  { category: 'grading_unfairness', subject: 'Unfair grading in CS301 midterm', body: 'The midterm grading ignored the model answer we were given in class.', course: 'CS301', lecturer: 0, status: 'under_review', daysAgo: 12 },
+  { category: 'inappropriate_conduct', subject: 'Lecturer shouted at students', body: 'The lecturer repeatedly shouts at students who ask questions in the lab.', lecturer: 0, status: 'resolved', daysAgo: 41 },
+  { category: 'discrimination', subject: 'Different rules for different students', body: 'Attendance rules are applied to some students and not others in the same section.', lecturer: 0, status: 'under_review', daysAgo: 25 },
+  { category: 'other', subject: 'Lab equipment always broken', body: 'Half the machines in the CS210 lab do not work and the TA has no replacement plan.', course: 'CS210', lecturer: 1, status: 'new', daysAgo: 3 },
+  { category: 'grading_unfairness', subject: 'Project marks missing', body: 'My project marks never appeared on the portal although I submitted before the deadline.', course: 'CS410', lecturer: 1, status: 'new', daysAgo: 6 },
+  { category: 'other', subject: 'Lecture hall too crowded', body: 'There are more students than seats in the CS330 lecture, some sit on the floor.', course: 'CS330', lecturer: 2, status: 'under_review', daysAgo: 15 },
+  { category: 'inappropriate_conduct', subject: 'Comments about appearance', body: 'A lecturer makes personal comments about students appearance during lectures.', lecturer: 2, status: 'new', daysAgo: 2 },
+  { category: 'grading_unfairness', subject: 'Exam grades changed without notice', body: 'Grades on the portal changed twice after the results were announced.', course: 'CS320', lecturer: 1, status: 'resolved', daysAgo: 55 },
+  { category: 'other', subject: 'No slides uploaded before lectures', body: 'Slides are only uploaded after the lecture, which makes preparation impossible.', course: 'CS401', lecturer: 2, status: 'under_review', daysAgo: 9 },
+  { category: 'discrimination', subject: 'Group assignment formed unfairly', body: 'Groups were formed by favouritism, some students were left without a team.', course: 'CS305', lecturer: 0, status: 'new', daysAgo: 4 },
+  { category: 'other', subject: 'Wi-Fi unusable in the lab', body: 'The lab Wi-Fi disconnects every few minutes and we cannot submit work.', course: 'CS305', lecturer: 0, status: 'new', daysAgo: 1 },
+  { category: 'grading_unfairness', subject: 'Oral exam marks not explained', body: 'No rubric was shared for the oral exam and marks were very different between students.', course: 'CS210', lecturer: 1, status: 'under_review', daysAgo: 18 },
+  { category: 'inappropriate_conduct', subject: 'Lecturer arrives late every week', body: 'The lecturer arrives 30 minutes late every week and the lecture is cut short.', course: 'CS101', lecturer: 0, status: 'resolved', daysAgo: 70 },
+  { category: 'other', subject: 'Library has no copies of the textbook', body: 'The textbook is required but the library has only two copies for the whole class.', course: 'CS401', lecturer: 2, status: 'new', daysAgo: 7 },
+  { category: 'discrimination', subject: 'Marks deducted for absence not in the policy', body: 'Marks were deducted for absence even though the published policy does not say so.', course: 'CS320', lecturer: 1, status: 'under_review', daysAgo: 30 },
+];
+
 async function seed() {
   const existing = await db.query('SELECT count(*)::int AS n FROM users');
   if (existing.rows[0].n > 0) {
-    console.log('users already exist, skipping seed');
+    logger.info('users already exist, skipping seed');
     return;
   }
   const hash = (pw) => bcrypt.hashSync(pw, config.bcryptRounds);
 
-  const users = await db.query(
-    `INSERT INTO users (name, email, password_hash, role) VALUES
-      ('Admin User', 'admin@voicebox.dev', $1, 'admin'),
-      ('Dean Mona', 'dean@voicebox.dev', $2, 'dean'),
-      ('Dr. Ahmed Samy', 'lecturer@voicebox.dev', $3, 'lecturer'),
-      ('Dr. Sara Ali', 'lecturer2@voicebox.dev', $3, 'lecturer'),
-      ('Student One', 'student@voicebox.dev', $4, 'student'),
-      ('Student Two', 'student2@voicebox.dev', $4, 'student'),
-      ('Student Three', 'student3@voicebox.dev', $4, 'student')
+  const staff = await db.query(
+    `INSERT INTO users (name, email, password_hash, role, email_verified) VALUES
+      ('Admin User', 'admin@voicebox.dev', $1, 'admin', true),
+      ('Dean Mona', 'dean@voicebox.dev', $2, 'dean', true),
+      ('Dr. Ahmed Samy', 'lecturer@voicebox.dev', $3, 'lecturer', true),
+      ('Dr. Sara Ali', 'lecturer2@voicebox.dev', $3, 'lecturer', true),
+      ('Dr. Mona Kamel', 'lecturer3@voicebox.dev', $3, 'lecturer', true)
      RETURNING id, email`,
-    [hash('Admin123!'), hash('Dean1234!'), hash('Lecturer123!'), hash('Student123!')]
+    [hash('Admin123!'), hash('Dean1234!'), hash('Lecturer123!')]
   );
-  const idOf = (email) => users.rows.find((r) => r.email === email).id;
+  const idOf = (email) => staff.rows.find((r) => r.email === email).id;
+  const lecturerIds = [
+    idOf('lecturer@voicebox.dev'),
+    idOf('lecturer2@voicebox.dev'),
+    idOf('lecturer3@voicebox.dev'),
+  ];
 
-  const courses = await db.query(
-    `INSERT INTO courses (code, name, semester) VALUES
-      ('CS301', 'Database Systems', 'Fall 2026'),
-      ('CS305', 'Web Engineering', 'Fall 2026'),
-      ('CS210', 'Data Structures', 'Spring 2026'),
-      ('CS410', 'Software Project', 'Fall 2026')
-     RETURNING id, code`
+  const studentRows = await db.query(
+    `INSERT INTO users (name, email, password_hash, role, email_verified)
+     SELECT name, email, $1, 'student', true
+     FROM unnest($2::text[], $3::text[]) AS t(name, email)
+     RETURNING id, email`,
+    [
+      hash('Student123!'),
+      STUDENTS,
+      STUDENTS.map((_, i) => (i === 0 ? 'student@voicebox.dev' : `student${i + 1}@voicebox.dev`)),
+    ]
   );
-  const courseId = (code) => courses.rows.find((r) => r.code === code).id;
+  const studentIds = studentRows.rows.map((r) => r.id);
 
-  await db.query(
-    `INSERT INTO course_lecturers (course_id, lecturer_id) VALUES
-      ($1,$5), ($2,$5), ($3,$6), ($4,$6)`,
-    [courseId('CS301'), courseId('CS305'), courseId('CS210'), courseId('CS410'),
-     idOf('lecturer@voicebox.dev'), idOf('lecturer2@voicebox.dev')]
+  const courseRows = await db.query(
+    `INSERT INTO courses (code, name, semester)
+     SELECT code, name, semester FROM unnest($1::text[], $2::text[], $3::text[]) AS t(code, name, semester)
+     RETURNING id, code`,
+    [COURSES.map((c) => c.code), COURSES.map((c) => c.name), COURSES.map((c) => c.semester)]
   );
+  const courseId = (code) => courseRows.rows.find((r) => r.code === code).id;
 
-  // anonymous feedback rows (no student reference)
-  await db.query(
-    `INSERT INTO feedback (course_id, lecturer_id, semester, overall_stars, speed_stars, clarity_stars, interaction_stars, organization_stars, comment)
-     VALUES
-      ($1,$3,'Fall 2026',4,3,4,5,4,'المحاضرة كويسة بس الشرح سريع شوية'),
-      ($1,$3,'Fall 2026',5,4,5,5,4,'Great explanation and very organized lectures'),
-      ($2,$3,'Fall 2026',3,2,3,4,3,'الشرح بسرعة كبيرة والمادة مش واضحة'),
-      ($2,$3,'Spring 2026',4,4,4,3,5,'Well structured, more interaction would help'),
-      ($1,$3,'Spring 2026',3,3,3,3,3,'المحتوى كويس بس التنظيم محتاج يتحسن'),
-      ($1,$3,'Spring 2026',2,1,2,3,2,'الدكتور بيشرح بسرعة جدا ومش بيسمح بالنقاش'),
-      ($2,$3,'Spring 2026',5,4,5,4,5,'Clear slides and fair grading, best course this semester'),
-      ($4,$6,'Fall 2026',4,4,3,4,4,'التفاعل كويس بس الأمثلة محتاجة تكون أوضح'),
-      ($4,$6,'Fall 2026',3,3,3,2,3,'Needs more interaction and slower pace'),
-      ($5,$6,'Fall 2026',5,5,5,5,4,'Excellent organization and very clear explanations')`,
-    [courseId('CS301'), courseId('CS305'), idOf('lecturer@voicebox.dev'),
-     courseId('CS210'), courseId('CS410'), idOf('lecturer2@voicebox.dev')]
-  );
-
-  // duplicate-prevention records (never linked to the rows above)
-  await db.query(
-    `INSERT INTO feedback_submissions (student_id, lecturer_id, course_id, semester) VALUES
-      ($1,$4,$5,'Fall 2026'), ($2,$4,$5,'Fall 2026'), ($3,$4,$6,'Fall 2026'),
-      ($1,$4,$6,'Spring 2026'), ($2,$4,$5,'Spring 2026'),
-      ($1,$4,$5,'Spring 2026'), ($3,$4,$6,'Spring 2026'),
-      ($1,$7,$8,'Fall 2026'), ($2,$7,$8,'Fall 2026'), ($3,$7,$9,'Fall 2026')`,
-    [idOf('student@voicebox.dev'), idOf('student2@voicebox.dev'), idOf('student3@voicebox.dev'),
-     idOf('lecturer@voicebox.dev'), courseId('CS301'), courseId('CS305'),
-     idOf('lecturer2@voicebox.dev'), courseId('CS210'), courseId('CS410')]
-  );
-
-  // a demo complaint with a KNOWN tracking code for the defense demo: VB-DEMO1234
-  const complaint = await db.query(
-    `INSERT INTO complaints (tracking_code_hash, category, subject, body, course_id, lecturer_id, status)
-     VALUES ($1, 'grading_unfairness', 'Unfair grading in CS301 midterm',
-             'The midterm grading ignored the model answer we were given in class.', $2, $3, 'under_review')
-     RETURNING id`,
-    [hashTrackingCode('VB-DEMO1234'), courseId('CS301'), idOf('lecturer@voicebox.dev')]
-  );
-  await db.query('INSERT INTO complaint_owners (complaint_id, student_id) VALUES ($1,$2)', [
-    complaint.rows[0].id, idOf('student@voicebox.dev'),
-  ]);
-  await db.query(
-    `INSERT INTO complaint_responses (complaint_id, dean_id, message, new_status)
-     VALUES ($1, $2, 'We are reviewing the midterm grading with the course instructor.', 'under_review')`,
-    [complaint.rows[0].id, idOf('dean@voicebox.dev')]
-  );
-
-  // a few more complaints in other categories (older dates make the trend chart meaningful)
-  const more = await db.query(
-    `INSERT INTO complaints (tracking_code_hash, category, subject, body, lecturer_id, status, created_at, updated_at)
-     VALUES
-      ($1, 'inappropriate_conduct', 'Lecturer shouted at students', 'The lecturer repeatedly shouts at students who ask questions.', $4, 'resolved', now() - interval '21 days', now() - interval '14 days'),
-      ($2, 'discrimination', 'Different rules for different students', 'Attendance rules are applied to some students and not others.', $4, 'under_review', now() - interval '10 days', now() - interval '3 days'),
-      ($3, 'other', 'Lab equipment always broken', 'Half the machines in the CS210 lab do not work.', $5, 'new', now() - interval '2 days', now() - interval '2 days')
-     RETURNING id`,
-    [hashTrackingCode('VB-DEMO2000'), hashTrackingCode('VB-DEMO3000'), hashTrackingCode('VB-DEMO4000'),
-     idOf('lecturer@voicebox.dev'), idOf('lecturer2@voicebox.dev')]
-  );
-  for (const [i, row] of more.rows.entries()) {
-    await db.query('INSERT INTO complaint_owners (complaint_id, student_id) VALUES ($1,$2)', [
-      row.id, idOf(['student@voicebox.dev', 'student2@voicebox.dev', 'student3@voicebox.dev'][i]),
-    ]);
+  const teaching = {
+    'CS101': 0, 'CS301': 0, 'CS305': 0,
+    'CS210': 1, 'CS320': 1, 'CS410': 1,
+    'CS330': 2, 'CS401': 2,
+  };
+  for (const [code, idx] of Object.entries(teaching)) {
+    await db.query('INSERT INTO course_lecturers (course_id, lecturer_id) VALUES ($1,$2)', [courseId(code), lecturerIds[idx]]);
   }
 
-  // pre-compute the weekly keyword summary so dashboards show it immediately
+  // ---- anonymous feedback: no student reference anywhere in these rows ----
+  const submitted = new Set();
+  let feedbackCount = 0;
+  for (const course of COURSES) {
+    const lecturerIdx = teaching[course.code];
+    const rows = between(10, 16);
+    for (let i = 0; i < rows; i += 1) {
+      const base = between(2, 5);
+      const star = () => Math.max(1, Math.min(5, base + between(-1, 1)));
+      const dayOffset = between(1, 120);
+      const created = new Date(Date.now() - dayOffset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      await db.query(
+        `INSERT INTO feedback (course_id, lecturer_id, semester, overall_stars, speed_stars,
+           clarity_stars, interaction_stars, organization_stars, comment, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [courseId(course.code), lecturerIds[lecturerIdx], course.semester,
+          star(), star(), star(), star(), star(), pick(COMMENTS), created]
+      );
+      feedbackCount += 1;
+
+      // duplicate-prevention record only: (student, lecturer, course, semester) unique
+      const student = studentIds[(feedbackCount + i) % studentIds.length];
+      const key = `${student}|${lecturerIds[lecturerIdx]}|${courseId(course.code)}|${course.semester}`;
+      if (!submitted.has(key)) {
+        submitted.add(key);
+        await db.query(
+          'INSERT INTO feedback_submissions (student_id, lecturer_id, course_id, semester, created_at) VALUES ($1,$2,$3,$4,$5)',
+          [student, lecturerIds[lecturerIdx], courseId(course.code), course.semester, created]
+        );
+      }
+    }
+  }
+
+  // ---- complaints: anonymous, tracked by a hashed code ----
+  const demoCodes = ['VB-DEMO1234', 'VB-DEMO2000', 'VB-DEMO3000', 'VB-DEMO4000'];
+  let complaintNo = 0;
+  for (const c of COMPLAINTS) {
+    const code = demoCodes[complaintNo] || `VB-DEMO9${String(complaintNo).padStart(3, '0')}`;
+    complaintNo += 1;
+    const created = new Date(Date.now() - c.daysAgo * 24 * 60 * 60 * 1000);
+    const updated = new Date(created.getTime() + between(1, 4) * 24 * 60 * 60 * 1000);
+    const row = await db.query(
+      `INSERT INTO complaints (tracking_code_hash, category, subject, body, course_id, lecturer_id, status, escalated, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+      [hashTrackingCode(code), c.category, c.subject, c.body,
+        c.course ? courseId(c.course) : null,
+        c.lecturer !== undefined ? lecturerIds[c.lecturer] : null,
+        c.status, c.status === 'new' && c.daysAgo > config.staleComplaintDays, created, updated]
+    );
+    await db.query('INSERT INTO complaint_owners (complaint_id, student_id) VALUES ($1,$2)', [
+      row.rows[0].id, studentIds[complaintNo % studentIds.length],
+    ]);
+    if (c.status !== 'new') {
+      await db.query(
+        `INSERT INTO complaint_responses (complaint_id, dean_id, message, new_status, created_at)
+         VALUES ($1,$2,$3,$4,$5)`,
+        [row.rows[0].id, idOf('dean@voicebox.dev'),
+          c.status === 'resolved'
+            ? 'We reviewed the case with the course instructor and applied the published policy.'
+            : 'We are reviewing the case with the course instructor and will follow up.',
+          c.status, updated]
+      );
+    }
+  }
+
+  // one notification so the bell is not empty on first login
+  await db.query(
+    `INSERT INTO notifications (user_id, type, payload) VALUES ($1, 'complaint_reply', $2)`,
+    [studentIds[0], JSON.stringify({ complaintId: 1, status: 'under_review' })]
+  );
+
   const { computeIssueSummaries } = require('./jobs');
   await computeIssueSummaries();
 
-  console.log('seed done. Demo complaint tracking code: VB-DEMO1234');
+  logger.info({ users: studentIds.length + staff.rowCount, courses: COURSES.length, feedbackCount }, 'seed done');
+  console.log('seed done. Demo complaint tracking codes: VB-DEMO1234 / VB-DEMO2000 / VB-DEMO3000 / VB-DEMO4000');
 }
 
 if (require.main === module) {

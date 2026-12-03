@@ -23,7 +23,7 @@ async function authenticate(req, res, next) {
     } catch {
       throw new ApiError(401, 'TOKEN_INVALID', 'Access token is invalid or expired');
     }
-    const result = await db.query('SELECT id, name, email, role FROM users WHERE id = $1', [payload.sub]);
+    const result = await db.query('SELECT id, name, email, role, email_verified FROM users WHERE id = $1', [payload.sub]);
     if (result.rowCount === 0) throw new ApiError(401, 'TOKEN_INVALID', 'User no longer exists');
     req.user = result.rows[0];
     next();
