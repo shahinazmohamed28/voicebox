@@ -5,13 +5,25 @@ services:
     rootDir: server
     plan: free
     buildCommand: npm install
-    startCommand: npm run migrate && npm start
+    startCommand: npm run migrate && npm run seed && npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: SEED_PROFILE
+        value: hosted
       - key: DATABASE_URL
         sync: false
+      - key: SEED_ADMIN_PASSWORD
+        generateValue: true
+      - key: SEED_DEAN_PASSWORD
+        generateValue: true
+      - key: SEED_LECTURER_PASSWORD
+        generateValue: true
+      - key: SEED_STUDENT_PASSWORD
+        generateValue: true
+      - key: SEED_TA_PASSWORD
+        generateValue: true
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET
