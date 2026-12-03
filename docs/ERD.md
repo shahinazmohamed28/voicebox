@@ -1,14 +1,20 @@
 # VoiceBox — Entity Relationship Diagram (M1)
 
-12 tables. The anonymity model is the core design decision: **no endpoint in the
-system returns the student behind a `feedback` or `complaints` row.**
+12 tables. The anonymity model is the core design decision: **a `feedback` row never
+carries a student reference, and a complaint carries one only when the student
+deliberately files it in their name.**
 
-Two tables carry a student reference and are never exposed: `feedback_submissions`
-(records only that a student rated a course, for duplicate prevention) and
-`complaint_owners` (records who filed a complaint, so the student can be notified of
-a reply and can list their own complaints). Migration 002 stores the feedback and
-submission timestamps as day-only dates, so the two tables cannot be matched to each
-other by time either.
+`feedback_submissions` records only that a student rated a course (duplicate
+prevention) and is never joined to `feedback`; migration 002 stores both timestamps as
+day-only dates, so the two tables cannot be matched to each other by time either.
+
+Complaints have two kinds since migration 005. `complaints.is_anonymous` defaults to
+true and `complaints.reporter_id` stays NULL on those rows; the database enforces it
+with `complaints_identity_check` (`CHECK (NOT is_anonymous OR reporter_id IS NULL)`),
+so an anonymous complaint physically cannot carry a reporter. The same migration
+dropped `complaint_owners`: anonymous complaints are followed by tracking code only,
+named complaints from the student's own account. Students carry a 9-digit
+`users.university_id`, unique when set, which the dean sees only on a named complaint.
 
 Migration 003 adds `email_verifications` (token hash, expiry, used_at) for activation
 emails; `schema_migrations` is the runner's bookkeeping table.
@@ -24,7 +30,7 @@ erDiagram
     courses ||--o{ complaints : "about (optional)"
     users ||--o{ complaints : "about lecturer (optional)"
     complaints ||--o{ complaint_responses : "answered by dean"
-    complaints ||--o| complaint_owners : "notifies (student, hidden)"
+    users ||--o{ complaints : "filed by (named complaints only)"
     users ||--o{ notifications : "receives"
     users ||--o{ issue_summaries : "summarized (lecturer)"
 
@@ -34,6 +40,7 @@ erDiagram
         text email UK
         text password_hash
         text role "student | lecturer | dean | admin"
+        text university_id "9 digits, UNIQUE when set (partial index)"
         timestamptz created_at
     }
     refresh_tokens {
@@ -82,6 +89,8 @@ erDiagram
         text attachment_url
         text status "new | under_review | resolved"
         boolean escalated
+        boolean is_anonymous "default true; CHECK: true => reporter_id NULL"
+        int reporter_id FK "set only when filed in the student's name"
     }
     complaint_responses {
         int id PK
@@ -89,10 +98,6 @@ erDiagram
         int dean_id FK
         text message
         text new_status
-    }
-    complaint_owners {
-        int complaint_id PK, FK
-        int student_id FK "notifications only, never exposed"
     }
     notifications {
         int id PK
@@ -124,6 +129,8 @@ erDiagram
 - `feedback(lecturer_id, course_id)` and `feedback(semester)` — dashboard queries
 - `complaints(status, created_at)` and `complaints(lecturer_id)` — dean inbox and analytics
 - `complaints.tracking_code_hash UNIQUE` — constant-time tracking lookups
+- `complaints(reporter_id) WHERE reporter_id IS NOT NULL` (partial) — a student's own named complaints
+- `users(university_id) UNIQUE WHERE university_id IS NOT NULL` (partial) — one account per university ID
 - `notifications(user_id) WHERE read_at IS NULL` (partial) — unread badge
 - `feedback_submissions UNIQUE(student_id, lecturer_id, course_id, semester)` — duplicate prevention
 - `email_verifications(token_hash)` and `email_verifications(user_id)` — activation links

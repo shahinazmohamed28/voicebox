@@ -37,11 +37,12 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name, email, password]
+              required: [name, email, password, universityId]
               properties:
                 name: { type: string, minLength: 2, maxLength: 80 }
                 email: { type: string, format: email }
                 password: { type: string, minLength: 8, description: letters + numbers }
+                universityId: { type: string, pattern: '^[0-9]{9}$', description: 9-digit university ID, unique per student }
       responses:
         '201':
           description: Created; returns user (email_verified=false), accessToken, sets the refresh cookie, and reports whether the activation email went out
@@ -177,7 +178,7 @@ paths:
   /complaints:
     post:
       tags: [Complaints]
-      summary: File an anonymous complaint to the dean (student only)
+      summary: File a complaint to the dean (anonymous by default, student only)
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -193,6 +194,7 @@ paths:
                 courseId: { type: integer }
                 lecturerId: { type: integer }
                 evidence: { type: string, format: binary, description: optional PNG/JPEG/WebP/PDF up to 5MB; metadata stripped }
+                anonymous: { type: boolean, default: true, description: 'true = no identity stored anywhere (CHECK constraint); false = reporter_id is stored and the dean sees name, email and university ID, permanently' }
       responses:
         '201': { description: Created; trackingCode is returned once and stored only as a SHA-256 hash }
         '422': { description: Validation or profanity }
@@ -213,7 +215,7 @@ paths:
       summary: The student's own complaints (status list)
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: Own complaints }
+        '200': { description: Own named complaints only; anonymous complaints have no link to the account and are followed by tracking code }
   /dean/complaints:
     get:
       tags: [Dean]
@@ -225,7 +227,7 @@ paths:
         - { name: page, in: query, schema: { type: integer, default: 1 } }
         - { name: limit, in: query, schema: { type: integer, default: 10, maximum: 50 } }
       responses:
-        '200': { description: 'data, page, limit, total' }
+        '200': { description: 'data, page, limit, total. A named complaint carries filedBy {name, email, universityId}; an anonymous one carries no identity fields at all' }
         '403': { description: Not the dean }
   /dean/complaints/{id}/respond:
     post:
