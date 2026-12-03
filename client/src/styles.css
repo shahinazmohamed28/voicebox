@@ -552,3 +552,31 @@ div.empty::before { content: "✦"; display: block; font-size: 26px; color: var(
   .toast-stack { inset-inline: 12px; }
   .toast { max-width: none; }
 }
+
+/* Two-option segmented control (anonymous / in my name). */
+.segmented {
+  display: inline-flex;
+  padding: 4px;
+  gap: 4px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+  background: #fff;
+}
+.segmented button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.segmented button.active {
+  background: var(--brand);
+  color: #fff;
+}
+.segmented button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}

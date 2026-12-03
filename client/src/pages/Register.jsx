@@ -8,7 +8,7 @@ export default function Register() {
   const { register } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', universityId: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -18,12 +18,13 @@ export default function Register() {
     e.preventDefault();
     setError('');
     if (form.name.trim().length < 2) return setError(t('Please enter your full name'));
+    if (!/^\d{9}$/.test(form.universityId.trim())) return setError(t('University ID must be 9 digits'));
     if (form.password.length < 8 || !/[a-zA-Z]/.test(form.password) || !/[0-9]/.test(form.password)) {
       return setError(t('Password must be 8+ characters with letters and numbers'));
     }
     setBusy(true);
     try {
-      const user = await register(form.name, form.email, form.password);
+      const user = await register(form.name, form.email, form.password, form.universityId.trim());
       navigate(user.role === 'student' ? '/feedback' : '/dashboard');
     } catch (err) {
       setError(err.message);
@@ -58,6 +59,19 @@ export default function Register() {
           <label className="field">
             <span>{t('Email')}</span>
             <input type="email" value={form.email} onChange={set('email')} autoComplete="email" required />
+          </label>
+          <label className="field">
+            <span>{t('University ID')}</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={form.universityId}
+              onChange={set('universityId')}
+              placeholder="692400045"
+              maxLength={9}
+              required
+            />
+            <span className="hint">{t('9 digits. Shown to the dean only if you file a complaint in your name.')}</span>
           </label>
           <label className="field">
             <span>{t('Password')}</span>

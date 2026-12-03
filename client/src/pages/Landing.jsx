@@ -32,7 +32,7 @@ export default function Landing() {
           <Link className="btn btn-ghost btn-lg" to="/track">{t('Track a complaint')}</Link>
         </div>
         <div className="hero-stats">
-          <div className="hs"><b>{t('4 roles')}</b><span>{t('student · lecturer · dean · admin')}</span></div>
+          <div className="hs"><b>{t('5 roles')}</b><span>{t('student · lecturer · TA · dean · admin')}</span></div>
           <div className="hs"><b>{t('100% anonymous')}</b><span>{t('no student data stored with feedback')}</span></div>
           <div className="hs"><b>{t('Live replies')}</b><span>{t('real-time dean notifications')}</span></div>
         </div>
@@ -66,7 +66,7 @@ export default function Landing() {
           <div className="icon">🔒</div>
           <div>
             <h4>{t('Anonymous by design')}</h4>
-            <p>{t('Feedback and complaint rows contain no student reference at all — not even the admin can see who wrote what.')}</p>
+            <p>{t('Feedback is always anonymous. A complaint is anonymous unless you choose to file it in your name — and then only the dean sees who you are.')}</p>
           </div>
         </div>
         <div className="card hoverable feature">

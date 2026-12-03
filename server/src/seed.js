@@ -124,7 +124,7 @@ const COMPLAINTS = [
   { category: 'discrimination', subject: 'Marks deducted for absence not in the policy', body: 'Marks were deducted for absence even though the published policy does not say so.', course: 'INF3101', status: 'under_review', daysAgo: 30 },
 ];
 
-const TABLES = `notifications, complaint_responses, complaint_owners, complaints,
+const TABLES = `notifications, complaint_responses, complaints,
   feedback_submissions, feedback, course_lecturers, courses, issue_summaries,
   refresh_tokens, email_verifications, users`;
 
@@ -180,14 +180,15 @@ async function seed({ reset = false } = {}) {
 
   // ---- students ----
   const studentRows = await db.query(
-    `INSERT INTO users (name, email, password_hash, role, email_verified)
-     SELECT name, email, $1, 'student', true
-     FROM unnest($2::text[], $3::text[]) AS t(name, email)
+    `INSERT INTO users (name, email, password_hash, role, email_verified, university_id)
+     SELECT name, email, $1, 'student', true, university_id
+     FROM unnest($2::text[], $3::text[], $4::text[]) AS t(name, email, university_id)
      RETURNING id, email`,
     [
       hash('Student123!'),
       STUDENTS,
       STUDENTS.map((_, i) => (i === 0 ? 'student@voicebox.dev' : `student${i + 1}@voicebox.dev`)),
+      STUDENTS.map((_, i) => `6924000${String(i + 1).padStart(2, '0')}`),
     ]
   );
   const studentIds = studentRows.rows.map((r) => r.id);
@@ -253,7 +254,7 @@ async function seed({ reset = false } = {}) {
     }
   }
 
-  // ---- complaints: anonymous, tracked by a hashed code ----
+  // ---- complaints: mostly anonymous, a few filed in the student's name ----
   const demoCodes = ['VB-DEMO1234', 'VB-DEMO2000', 'VB-DEMO3000', 'VB-DEMO4000'];
   let complaintNo = 0;
   for (const c of COMPLAINTS) {
@@ -262,17 +263,19 @@ async function seed({ reset = false } = {}) {
     const course = c.course ? COURSES.find((x) => x.code === c.course) : null;
     const created = new Date(Date.now() - c.daysAgo * 24 * 60 * 60 * 1000);
     const updated = new Date(created.getTime() + between(1, 4) * 24 * 60 * 60 * 1000);
+    // Every fourth complaint is filed in the student's name, the rest are anonymous.
+    const anonymous = complaintNo % 4 !== 0;
+    const reporter = anonymous ? null : studentIds[complaintNo % studentIds.length];
     const row = await db.query(
-      `INSERT INTO complaints (tracking_code_hash, category, subject, body, course_id, lecturer_id, status, escalated, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+      `INSERT INTO complaints (tracking_code_hash, category, subject, body, course_id, lecturer_id,
+                               status, escalated, created_at, updated_at, is_anonymous, reporter_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
       [hashTrackingCode(code), c.category, c.subject, c.body,
         course ? courseId(course.code) : null,
         course ? lecturerId(course.lecturers[0]) : null,
-        c.status, c.status === 'new' && c.daysAgo > config.staleComplaintDays, created, updated]
+        c.status, c.status === 'new' && c.daysAgo > config.staleComplaintDays, created, updated,
+        anonymous, reporter]
     );
-    await db.query('INSERT INTO complaint_owners (complaint_id, student_id) VALUES ($1,$2)', [
-      row.rows[0].id, studentIds[complaintNo % studentIds.length],
-    ]);
     if (c.status !== 'new') {
       await db.query(
         `INSERT INTO complaint_responses (complaint_id, dean_id, message, new_status, created_at)
@@ -286,11 +289,16 @@ async function seed({ reset = false } = {}) {
     }
   }
 
-  // one notification so the bell is not empty on first login
-  await db.query(
-    `INSERT INTO notifications (user_id, type, payload) VALUES ($1, 'complaint_reply', $2)`,
-    [studentIds[0], JSON.stringify({ complaintId: 1, status: 'under_review' })]
+  // one notification so the bell is not empty on first login (named complaints only)
+  const namedComplaint = await db.query(
+    'SELECT id FROM complaints WHERE reporter_id IS NOT NULL ORDER BY id LIMIT 1'
   );
+  if (namedComplaint.rowCount > 0) {
+    await db.query(
+      `INSERT INTO notifications (user_id, type, payload) VALUES ($1, 'complaint_reply', $2)`,
+      [studentIds[0], JSON.stringify({ complaintId: namedComplaint.rows[0].id, status: 'under_review' })]
+    );
+  }
 
   const { computeIssueSummaries } = require('./jobs');
   await computeIssueSummaries();

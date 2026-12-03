@@ -46,10 +46,13 @@ async function uploadEvidence(buffer, mimetype) {
 }
 
 /**
- * Submit an anonymous complaint to the dean.
+ * Submit a complaint to the dean, either anonymously (the default) or in the
+ * student's name.
+ *
  * The complaint stores only the HASH of a random tracking code. The plaintext
- * code is shown to the student exactly once; complaint_owners links the
- * complaint to the student for notifications only and is never exposed.
+ * code is shown to the student exactly once. An anonymous complaint stores no
+ * student reference at all: the database CHECK constraint rejects one. A named
+ * complaint stores reporter_id, and that is the only place an identity exists.
  */
 router.post(
   '/',
@@ -62,11 +65,14 @@ router.post(
     body('body').trim().isLength({ min: 10, max: 4000 }),
     body('courseId').optional({ nullable: true }).isInt(),
     body('lecturerId').optional({ nullable: true }).isInt(),
+    body('anonymous').optional().isBoolean().toBoolean(),
   ],
   validate,
   async (req, res, next) => {
     try {
       const { category, courseId, lecturerId } = req.body;
+      // Default is anonymous: a client that forgets the flag cannot leak an identity.
+      const anonymous = req.body.anonymous !== false;
       // Stored as plain text: markup and control characters never reach the database.
       const subject = sanitizeText(req.body.subject, { maxLength: 140, keepNewlines: false });
       const text = sanitizeText(req.body.body, { maxLength: 4000 });
@@ -81,18 +87,16 @@ router.post(
       const attachmentUrl = evidence ? await uploadEvidence(evidence.buffer, evidence.mimetype) : null;
 
       const code = generateTrackingCode();
-      const created = await db.withTransaction(async (client) => {
-        const result = await client.query(
-          `INSERT INTO complaints (tracking_code_hash, category, subject, body, course_id, lecturer_id, attachment_url)
-           VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-          [hashTrackingCode(code), category, subject, text, courseId || null, lecturerId || null, attachmentUrl]
-        );
-        await client.query('INSERT INTO complaint_owners (complaint_id, student_id) VALUES ($1,$2)', [
-          result.rows[0].id, req.user.id,
-        ]);
-        return result.rows[0];
-      });
-      res.status(201).json({ id: created.id, trackingCode: code });
+      const created = await db.query(
+        `INSERT INTO complaints (tracking_code_hash, category, subject, body, course_id, lecturer_id,
+                                 attachment_url, is_anonymous, reporter_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+        [
+          hashTrackingCode(code), category, subject, text, courseId || null, lecturerId || null, attachmentUrl,
+          anonymous, anonymous ? null : req.user.id,
+        ]
+      );
+      res.status(201).json({ id: created.rows[0].id, trackingCode: code, anonymous });
     } catch (err) {
       next(err);
     }
@@ -123,13 +127,15 @@ router.get('/track/:code', trackLimiter, async (req, res, next) => {
   }
 });
 
-// The student's own complaints list (via the private owners table).
+// The student's own named complaints. Anonymous complaints are not listed here:
+// they are followed with the tracking code, which is the only thing that links
+// them to anybody.
 router.get('/mine', authenticate, requireRole('student'), async (req, res, next) => {
   try {
     const result = await db.query(
-      `SELECT c.id, c.category, c.subject, c.status, c.created_at
-       FROM complaints c JOIN complaint_owners o ON o.complaint_id = c.id
-       WHERE o.student_id = $1 ORDER BY c.created_at DESC`,
+      `SELECT c.id, c.category, c.subject, c.status, c.created_at, c.is_anonymous
+       FROM complaints c
+       WHERE c.reporter_id = $1 ORDER BY c.created_at DESC`,
       [req.user.id]
     );
     res.json({ data: result.rows });

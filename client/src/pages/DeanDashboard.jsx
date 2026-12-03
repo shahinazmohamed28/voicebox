@@ -152,11 +152,16 @@ export default function DeanDashboard() {
         {inbox.data.length === 0 && <div className="empty">{t('No complaints match these filters 🎉')}</div>}
         <div className="table-wrap">
           <table className="data">
-            <thead><tr><th>{t('Subject')}</th><th>{t('Category')}</th><th>{t('Lecturer')}</th><th>{t('Status')}</th><th>{t('Filed')}</th><th></th></tr></thead>
+            <thead><tr><th>{t('Subject')}</th><th>{t('Filed by')}</th><th>{t('Category')}</th><th>{t('Lecturer')}</th><th>{t('Status')}</th><th>{t('Filed')}</th><th></th></tr></thead>
             <tbody>
               {inbox.data.map((c) => (
                 <tr key={c.id}>
                   <td><strong>{c.subject}</strong>{c.escalated && <span className="badge escalated">{t('escalated')}</span>}</td>
+                  <td>
+                    {c.is_anonymous
+                      ? <span className="badge">{t('Anonymous 🔒')}</span>
+                      : <span className="badge ok">{c.reporter_name || t('Named')}</span>}
+                  </td>
                   <td>{categoryLabel(c.category)}</td>
                   <td>{c.lecturer_name || '—'}{c.course_code ? ` (${c.course_code})` : ''}</td>
                   <td><span className={`badge ${c.status}`}>{statusLabel(c.status)}</span></td>
@@ -177,6 +182,17 @@ export default function DeanDashboard() {
       {selected && (
         <div className="card" style={{ marginTop: 18, borderColor: 'var(--brand)', boxShadow: 'var(--ring)' }}>
           <h3>{selected.subject}</h3>
+          {selected.is_anonymous ? (
+            <p className="hint">{t('Anonymous 🔒 — no identity is stored for this complaint.')}</p>
+          ) : (
+            <div className="card" style={{ background: 'var(--surface-2, #f8f9fc)', margin: '0 0 12px' }}>
+              <p style={{ margin: 0 }}>
+                <b>{selected.reporter_name}</b> · {selected.reporter_email}
+                {selected.reporter_university_id ? ` · ${t('University ID')}: ${selected.reporter_university_id}` : ''}
+              </p>
+              <p className="hint" style={{ margin: '4px 0 0' }}>{t('This student chose to file in their name.')}</p>
+            </div>
+          )}
           <p>{selected.body}</p>
           {selected.attachment_url && (
             <p><a href={selected.attachment_url} target="_blank" rel="noreferrer">{t('View attached evidence ↗')}</a></p>
@@ -194,8 +210,7 @@ export default function DeanDashboard() {
               </select>
             </label>
             <div style={{ display: 'flex', gap: 10 }}>
-              <button className="btn btn-primary" disabled={busy}>{busy ? t('Sending…') : t('Send reply & notify student')}</button>
-              <button type="button" className="btn btn-ghost" onClick={() => setSelected(null)}>{t('Close')}</button>
+              <button className="btn btn-primary" disabled={busy}>{busy ? t('Sending…') : t('Send reply & notify student')}</button>              <button type="button" className="btn btn-ghost" onClick={() => setSelected(null)}>{t('Close')}</button>
             </div>
           </form>
         </div>
