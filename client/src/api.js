@@ -1,3 +1,5 @@
+import { errorMessage } from './errors';
+
 const API_URL = import.meta.env.VITE_API_URL || '';
 
 let accessToken = null;
@@ -41,15 +43,24 @@ export async function api(path, { method = 'GET', body, formData } = {}) {
       body: formData ? formData : body ? JSON.stringify(body) : undefined,
     });
 
-  let res = await doFetch();
+  let res;
+  try {
+    res = await doFetch();
+  } catch {
+    const err = new Error(errorMessage('NETWORK'));
+    err.code = 'NETWORK';
+    throw err;
+  }
   if (res.status === 401 && accessToken) {
     const ok = await refresh();
     if (ok) res = await doFetch();
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data?.error?.message || 'Request failed');
-    err.code = data?.error?.code;
+    const code = data?.error?.code || (res.status === 429 ? 'RATE_LIMITED' : undefined);
+    const err = new Error(errorMessage(code, data?.error?.message));
+    err.serverMessage = data?.error?.message;
+    err.code = code;
     err.status = res.status;
     throw err;
   }

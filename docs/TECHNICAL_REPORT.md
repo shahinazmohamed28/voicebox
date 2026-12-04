@@ -151,12 +151,12 @@ as `docs/openapi.yaml` (OpenAPI 3). Highlights:
 
 ## 7. Testing
 
-78 automated tests (71 backend, 7 frontend), all passing:
+81 automated tests (71 backend, 10 frontend), all passing:
 
 - **Backend (Jest + supertest, real PostgreSQL):** 71 integration tests covering auth flows,
   RBAC rejection, feedback submission rules, anonymity guarantees (responses never include
   student identifiers), complaint lifecycle, tracking-code privacy, admin operations.
-- **Frontend (Vitest + Testing Library):** 7 component tests covering login validation, notification text in Arabic and English,
+- **Frontend (Vitest + Testing Library):** 10 component tests covering login validation, notification text and API error messages in Arabic and English,
   protected-route redirection and the star-rating input.
 
 CI (GitHub Actions) provisions a PostgreSQL service and runs both suites on every push to
@@ -183,7 +183,7 @@ The system is deployed and running on free-tier infrastructure, with no card on 
   configuration answers 500 with `{"stage":"init","dependency":"env","missingEnv":[…]}`.
 - **CI/CD pipeline (two stages):** every push and pull request to `main` runs
   `.github/workflows/ci.yml` — a PostgreSQL service container, `npm run migrate && npm test`
-  for the API (71 tests) and `npm test && npm run build` for the client (7 tests). Merging to
+  for the API (71 tests) and `npm test && npm run build` for the client (10 tests). Merging to
   `main` is the deploy trigger: Vercel builds and promotes a production deployment for both
   projects automatically, so a green CI run is followed by a live deployment with no manual
   step. A commit whose Git author is not the Vercel account owner is blocked from deploying,
