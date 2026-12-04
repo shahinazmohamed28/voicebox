@@ -101,8 +101,10 @@ const HIGH_SIGNALS = [
   'تحرش', 'تهديد', 'تهديدات', 'اعتداء', 'ضرب', 'عنصري', 'عنصرية', 'رشوة', 'فساد',
   'ابتزاز', 'إخلاء', 'اخلاء', 'أمن', 'امن', 'خطر', 'سلامة', 'انتحار', 'إيذاء', 'ايذاء',
   'تحقيق', 'سري', 'تسريب', 'تنمر', 'بلطجة', 'سلاح',
+  'فلوس مقابل', 'مقابل فلوس', 'مقابل درجات', 'مقابل نجاح', 'دفع مقابل', 'مقابل مادي',
   'harass', 'threat', 'assault', 'abuse', 'racist', 'racism', 'bribe', 'corruption',
-  'blackmail', 'safety', 'unsafe', 'danger', 'violence', 'weapon', 'retaliat',
+  'money for grades', 'pay for grades', 'paid for grades', 'money for marks', 'pay for marks',
+  'cash for grades', 'blackmail', 'safety', 'unsafe', 'danger', 'violence', 'weapon', 'retaliat',
 ];
 const MEDIUM_SIGNALS = [
   'ظلم', 'غير عادل', 'مش عادل', 'متكرر', 'من شهور', 'من سنة', 'محدش رد', 'مفيش رد',

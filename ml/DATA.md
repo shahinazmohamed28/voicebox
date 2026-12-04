@@ -34,7 +34,8 @@ API must be able to read the model at runtime.
 The scorer also applies a small rule overlay on top of the model
 (`server/src/ml/scorer.js`, `HIGH_SIGNALS` / `MEDIUM_SIGNALS`): a complaint that
 names harassment, a threat, an assault, bribery or a safety risk is high urgency
-whatever the model predicts, and one that describes an ignored or repeated
+whatever the model predicts (bribery counts, including phrasings such as "money for
+grades" and "فلوس مقابل درجات"), and one that describes an ignored or repeated
 problem is at least medium. Signals match whole words (an Arabic word may carry
 attached prefixes such as و ب ل ال, so "بالرشوة" still matches "رشوة"), never
 fragments, so "سريع" (fast) does not trigger "سري" (secret). The rule list is
@@ -58,3 +59,9 @@ metrics in `ml/urgency_metrics.md` are regenerated from whatever the file holds.
   model was trained on that domain, not on university complaints, so on real
   complaint text it is weaker. Complaints are also almost always negative, so the
   label carries little information there.
+- **Sentiment is hidden from the dean's inbox on purpose.** The model, the scoring
+  and the `sentiment` columns stay, but the dean no longer sees the label, the
+  filter or the detail line. Reasons: it was trained on tweets and movie reviews,
+  nearly every complaint is negative so it adds no information, and it was wrong
+  on harassment and bribery examples. The confusion matrix in
+  `sentiment_metrics.md` is unchanged and still documents the model.

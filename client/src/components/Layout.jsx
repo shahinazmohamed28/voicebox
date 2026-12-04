@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
 import { useToast } from './Toast';
+import NotificationText from './NotificationText';
 import { useNotifications } from '../hooks/useNotifications';
 
 const LINKS = {
@@ -113,7 +114,7 @@ function VerifyBanner({ user }) {
 
 export default function Layout({ children }) {
   const { user, logout } = useAuth();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const navigate = useNavigate();
   const [panelOpen, setPanelOpen] = useState(false);
   const { notifications, unread, markRead } = useNotifications(user);
@@ -164,12 +165,11 @@ export default function Layout({ children }) {
           {notifications.length === 0 && <div className="empty">{t('No notifications yet')}</div>}
           {notifications.map((n) => (
             <div key={n.id} className={`notif-item ${n.read_at ? '' : 'unread'}`}>
-              {n.type === 'complaint_reply' && <>The dean replied to your complaint (status: {n.payload.status}).</>}
-              {n.type === 'complaints_escalated' && <>{n.payload.count} complaint(s) need attention.</>}
-              <small>{new Date(n.created_at).toLocaleString()}</small>
+              <NotificationText notification={n} />
+              <small>{new Date(n.created_at).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</small>
               {!n.read_at && (
                 <button className="btn btn-ghost" style={{ padding: '2px 8px', fontSize: 12, marginTop: 6 }} onClick={() => markRead(n.id)}>
-                  Mark read
+                  {t('Mark read')}
                 </button>
               )}
             </div>

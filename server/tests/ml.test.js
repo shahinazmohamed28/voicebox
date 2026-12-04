@@ -115,4 +115,15 @@ describe('complaint scoring', () => {
     expect(overlay('the grades were unfair', 'low')).toBe('medium');
     expect(overlay('الدكتور ظلمني في الدرجات', 'low')).toBe('medium');
   });
+
+  test('74. bribery phrased without the word "bribe" is high urgency', () => {
+    expect(scoreComplaint({ body: 'الدكتور بياخد فلوس مقابل درجات إضافية' }).urgency).toBe('high');
+    expect(overlay('he takes money for grades from some students', 'low')).toBe('high');
+    expect(overlay('students must pay for grades', 'low')).toBe('high');
+  });
+
+  test('75. fast lectures and a guarantor stay out of high urgency', () => {
+    expect(scoreComplaint({ body: 'الدكتور بيشرح سريع جدا' }).urgency).not.toBe('high');
+    expect(scoreComplaint({ body: 'لازم ضامن للتسجيل' }).urgency).not.toBe('high');
+  });
 });

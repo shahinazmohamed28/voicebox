@@ -105,8 +105,9 @@ as `docs/openapi.yaml` (OpenAPI 3). Highlights:
 3. **Cloud media uploads (Cloudinary):** complaint evidence (image/PDF) uploads via signed
    server-side stream; the database stores only the resulting URL.
 4. **Machine learning on complaint text (sentiment + urgency).** Every complaint is scored at
-   submit time from its subject and body only, and the dean's inbox shows the labels, filters on
-   them and sorts by urgency.
+   submit time from its subject and body only, and the dean's inbox shows the urgency label,
+   filters on it and sorts by it. Sentiment is still computed and stored on the complaint row,
+   but it was removed from the dean's view on purpose (see "Why sentiment is hidden" below).
 
    - **Sentiment** is a TF-IDF + softmax classifier trained offline on 4,883 public polarity
      rows: 2,840 negative and 2,043 positive, from Arabic tweets (ASTD) and English review
@@ -136,17 +137,26 @@ as `docs/openapi.yaml` (OpenAPI 3). Highlights:
      (`ml/labeling-sheet.csv`, 100 real sentences) is empty: nobody has labeled it yet, and
      growing the urgency seed set from it is future work and the cheapest way to raise the
      urgency numbers.
+   - **Why sentiment is hidden from the dean.** The model was trained on tweets and movie
+     reviews, and nearly every complaint is negative, so the label adds almost no information.
+     It was also wrong on the cases that matter most: it labelled a harassment complaint and a
+     complaint about taking money for grades as positive. A wrong "positive" next to a serious
+     complaint is worse than no label, so the column, the filter and the line in the detail
+     panel are gone. The model, the scoring and the database columns stay, as a documented
+     experiment; its metrics and confusion matrix (`ml/sentiment_metrics.md`: negative 235
+     correct / 40 wrong, positive 131 correct / 83 wrong on 489 held-out rows) are unchanged.
    - **Rule overlay.** Its signals match whole words (Arabic prefixes such as و ب ل ال are
-     allowed), not fragments, so "سريع" (fast) is not read as "سري" (secret).
+     allowed), not fragments, so "سريع" (fast) is not read as "سري" (secret). It also covers
+     bribery phrased without the word "bribe", such as "فلوس مقابل درجات" or "money for grades".
 
 ## 7. Testing
 
-74 automated tests (69 backend, 5 frontend), all passing:
+78 automated tests (71 backend, 7 frontend), all passing:
 
-- **Backend (Jest + supertest, real PostgreSQL):** 69 integration tests covering auth flows,
+- **Backend (Jest + supertest, real PostgreSQL):** 71 integration tests covering auth flows,
   RBAC rejection, feedback submission rules, anonymity guarantees (responses never include
   student identifiers), complaint lifecycle, tracking-code privacy, admin operations.
-- **Frontend (Vitest + Testing Library):** 5 component tests covering login validation,
+- **Frontend (Vitest + Testing Library):** 7 component tests covering login validation, notification text in Arabic and English,
   protected-route redirection and the star-rating input.
 
 CI (GitHub Actions) provisions a PostgreSQL service and runs both suites on every push to
@@ -173,7 +183,7 @@ The system is deployed and running on free-tier infrastructure, with no card on 
   configuration answers 500 with `{"stage":"init","dependency":"env","missingEnv":[…]}`.
 - **CI/CD pipeline (two stages):** every push and pull request to `main` runs
   `.github/workflows/ci.yml` — a PostgreSQL service container, `npm run migrate && npm test`
-  for the API (69 tests) and `npm test && npm run build` for the client (5 tests). Merging to
+  for the API (71 tests) and `npm test && npm run build` for the client (7 tests). Merging to
   `main` is the deploy trigger: Vercel builds and promotes a production deployment for both
   projects automatically, so a green CI run is followed by a live deployment with no manual
   step. A commit whose Git author is not the Vercel account owner is blocked from deploying,
