@@ -129,16 +129,21 @@ as `docs/openapi.yaml` (OpenAPI 3). Highlights:
      email or a university ID, its output is written onto the complaint row, and an anonymous
      complaint has no reporter column to join the result back to. A test asserts that the
      scorer's output keys and values contain no identity field (`server/tests/ml.test.js`).
-   - **Limits.** Public training text is tweets and reviews, not university complaints; the
-     urgency seed set is written by the author; and free text that names its author is still
-     free text. `ml/labeling-sheet.csv` holds 100 real rows for the owner to label, which is the
-     cheapest way to raise the urgency numbers.
+   - **Limits.** Public training text is tweets and reviews, not university complaints, so the
+     sentiment accuracy on complaint text is lower than the held-out 0.7485 (and complaints are
+     almost always negative, so the label says little there). The urgency seed set is written by
+     the author, and free text that names its author is still free text. The labeling sheet
+     (`ml/labeling-sheet.csv`, 100 real sentences) is empty: nobody has labeled it yet, and
+     growing the urgency seed set from it is future work and the cheapest way to raise the
+     urgency numbers.
+   - **Rule overlay.** Its signals match whole words (Arabic prefixes such as و ب ل ال are
+     allowed), not fragments, so "سريع" (fast) is not read as "سري" (secret).
 
 ## 7. Testing
 
-66 automated tests, all passing:
+74 automated tests (69 backend, 5 frontend), all passing:
 
-- **Backend (Jest + supertest, real PostgreSQL):** 61 integration tests covering auth flows,
+- **Backend (Jest + supertest, real PostgreSQL):** 69 integration tests covering auth flows,
   RBAC rejection, feedback submission rules, anonymity guarantees (responses never include
   student identifiers), complaint lifecycle, tracking-code privacy, admin operations.
 - **Frontend (Vitest + Testing Library):** 5 component tests covering login validation,

@@ -110,9 +110,36 @@ const MEDIUM_SIGNALS = [
   'unfair', 'repeated', 'ignored', 'no reply', 'stuck', 'deadline', 'grades', 'denied',
 ];
 
+// Signals match whole words, never fragments: "سري" (secret) must not fire inside
+// "سريع" (fast), and "امن" (security) must not fire inside "ضامن" (guarantor).
+// Arabic attaches particles to words, so a signal may carry a short prefix
+// (و ف ب ل ك س ال لل بي هي ي ت ن ا م, up to three, e.g. "بالرشوة", "والتحرش",
+// "بيتحرش") and a short ending (ه ها هم هن ك كم ني نا ات ان ين ون وا ت ي).
+// Nothing else may touch the signal. English signals match from the start of a
+// word and may run on ("harass" matches "harassment").
+const AR_LETTER = '\\u0621-\\u064a';
+const AR_PREFIX = '(?:و|ف|ب|ل|ك|س|ال|لل|بي|هي|ي|ت|ن|ا|م){0,3}';
+const AR_SUFFIX = '(?:ه|ها|هم|هن|ك|كم|ني|نا|ات|ان|ين|ون|وا|ت|ي)?';
+const patternCache = new Map();
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function signalPattern(term) {
+  if (patternCache.has(term)) return patternCache.get(term);
+  const clean = normalise(term).trim();
+  const body = escapeRegex(clean).replace(/\s+/g, '\\s+');
+  const regex = /[\u0621-\u064a]/.test(clean)
+    ? new RegExp(`(?<![${AR_LETTER}])${AR_PREFIX}${body}${AR_SUFFIX}(?![${AR_LETTER}])`)
+    : new RegExp(`(?<![a-z0-9])${body}`);
+  patternCache.set(term, regex);
+  return regex;
+}
+
 function overlay(text, level) {
   const lower = normalise(text);
-  const has = (list) => list.some((term) => lower.includes(normalise(term)));
+  const has = (list) => list.some((term) => signalPattern(term).test(lower));
   if (has(HIGH_SIGNALS)) return 'high';
   if (level === 'high') return 'high';
   if (has(MEDIUM_SIGNALS) && level === 'low') return 'medium';
@@ -159,4 +186,4 @@ function scoreComplaint(complaint) {
   return result;
 }
 
-module.exports = { scoreComplaint, normalise, tokens, features, loadModels, HIGH_SIGNALS, MEDIUM_SIGNALS };
+module.exports = { scoreComplaint, overlay, normalise, tokens, features, loadModels, HIGH_SIGNALS, MEDIUM_SIGNALS };

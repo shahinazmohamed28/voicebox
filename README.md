@@ -72,7 +72,7 @@ Seeded demo tracking codes: `VB-DEMO1234`, `VB-DEMO2000`, `VB-DEMO3000`, `VB-DEM
   inbox shows both labels, filters on them and sorts by urgency. Training is Python standard
   library (`ml/`), the artifacts are JSON under `server/ml/models/`, and the API scores in
   JavaScript (`server/src/ml/scorer.js`) — see `ml/DATA.md` and the technical report.
-- **Testing:** 66 backend API tests (Jest + Supertest) + 5 frontend component tests (Vitest + Testing Library)
+- **Testing:** 69 backend API tests (Jest + Supertest) + 5 frontend component tests (Vitest + Testing Library)
 - **DevOps:** GitHub Actions CI on every push and pull request, then Vercel builds and promotes both projects on merge to `main` (see the pipeline below)
 
 ## Repository layout

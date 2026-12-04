@@ -38,7 +38,7 @@ METRICS = os.path.join(HERE, "sentiment_metrics.md")
 
 SST2_URL = ("https://datasets-server.huggingface.co/rows"
             "?dataset=SetFit%2Fsst2&config=default&split=train&offset={off}&length=100")
-SST2_ROWS = 3000
+SST2_ROWS = 3000  # upper bound; the datasets server returned 2,400 usable rows
 SEED = 20261204
 NEUTRAL_MARGIN = 0.16
 
