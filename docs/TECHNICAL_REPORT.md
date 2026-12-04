@@ -91,6 +91,7 @@ as `docs/openapi.yaml` (OpenAPI 3). Highlights:
   CORS allow-list, API rate limiting, profanity/abuse rejection on free-text input, output
   encoding by React, no secrets in the repository (`.env` git-ignored, `.env.example`
   committed).
+- **Email verification:** implemented and switched on by a single environment variable (`RESEND_API_KEY`, `BREVO_API_KEY` or `SMTP_HOST`). The public demo runs without a mail provider, which is why the UI says verification is optional and hides the resend button there; the API exposes only a `mailEnabled` boolean, never a key.
 - **Abuse controls:** one rating per student/course/lecturer/semester, daily feedback cap.
 
 ## 6. Advanced Features (beyond CRUD)

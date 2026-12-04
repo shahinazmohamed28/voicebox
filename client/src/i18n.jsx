@@ -322,6 +322,8 @@ const AR = {
   // ---- email verification ----
   'Your email is not verified yet.': 'بريدك الإلكتروني غير مُفعّل بعد.',
   'Activate it so we can reach you about your account.': 'فعّله حتى نتمكن من التواصل معك بشأن حسابك.',
+  'Verification is optional and does not limit your access.': 'التفعيل اختياري ولا يقيّد استخدامك للمنصة.',
+  'Email sending is not set up on this demo, so verification is not required.': 'إرسال البريد غير مفعّل في هذه النسخة التجريبية، لذلك التفعيل غير مطلوب.',
   'Resend activation email': 'أعد إرسال رسالة التفعيل',
   'Activation email sent — check your inbox.': 'تم إرسال رسالة التفعيل — تحقّق من بريدك.',
   'Activation email created (no provider configured).': 'أُنشئ رابط التفعيل (لا يوجد مزوّد بريد مضبوط).',

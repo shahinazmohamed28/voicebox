@@ -105,4 +105,19 @@ describe('health & auth', () => {
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VERIFY_INVALID');
   });
+
+  test('13. without a mail provider the API says so, so the UI can hide resend', async () => {
+    const registered = await agent().post('/api/v1/auth/register').send({
+      name: 'No Mail', email: 'nomail@voicebox.dev', password, universityId: '692400125',
+    });
+    expect(registered.body.mailEnabled).toBe(false);
+    expect(registered.body.emailVerificationSent).toBe(false);
+    const auth = { Authorization: `Bearer ${registered.body.accessToken}` };
+    const me = await agent().get('/api/v1/auth/me').set(auth);
+    expect(me.body.mailEnabled).toBe(false);
+    expect(JSON.stringify(me.body)).not.toMatch(/key|smtp/i);
+    const resend = await agent().post('/api/v1/auth/resend-verification').set(auth);
+    expect(resend.body.sent).toBe(false);
+    expect(resend.body.mailEnabled).toBe(false);
+  });
 });

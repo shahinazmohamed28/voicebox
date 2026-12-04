@@ -12,8 +12,8 @@ export function AuthProvider({ children }) {
     (async () => {
       try {
         if (await refresh()) {
-          const { user } = await api('/auth/me');
-          setUser(user);
+          const { user, mailEnabled } = await api('/auth/me');
+          setUser({ ...user, mailEnabled });
         }
       } catch {
         /* no session */
@@ -26,14 +26,14 @@ export function AuthProvider({ children }) {
   const login = useCallback(async (email, password) => {
     const data = await api('/auth/login', { method: 'POST', body: { email, password } });
     setAccessToken(data.accessToken);
-    setUser(data.user);
+    setUser({ ...data.user, mailEnabled: data.mailEnabled });
     return data.user;
   }, []);
 
   const register = useCallback(async (name, email, password, universityId) => {
     const data = await api('/auth/register', { method: 'POST', body: { name, email, password, universityId } });
     setAccessToken(data.accessToken);
-    setUser(data.user);
+    setUser({ ...data.user, mailEnabled: data.mailEnabled });
     return data.user;
   }, []);
 

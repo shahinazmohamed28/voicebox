@@ -81,11 +81,9 @@ function VerifyBanner({ user }) {
     try {
       const res = await api('/auth/resend-verification', { method: 'POST' });
       setDevUrl(res.devVerifyUrl || '');
-      toast.push(
-        res.devVerifyUrl
-          ? t('Activation email created (no provider configured).')
-          : t('Activation email sent — check your inbox.')
-      );
+      if (res.sent) toast.push(t('Activation email sent — check your inbox.'));
+      else if (res.devVerifyUrl) toast.push(t('Activation email created (no provider configured).'));
+      else toast.push(t('Email sending is not set up on this demo, so verification is not required.'));
     } catch (err) {
       toast.push(err.message, 'error');
     } finally {
@@ -96,13 +94,18 @@ function VerifyBanner({ user }) {
   return (
     <div className="verify-banner" role="status">
       <span>
-        ✉️ <strong>{t('Your email is not verified yet.')}</strong> {t('Activate it so we can reach you about your account.')}
+        ✉️ <strong>{t('Your email is not verified yet.')}</strong>{' '}
+        {user.mailEnabled
+          ? t('Activate it so we can reach you about your account.')
+          : t('Verification is optional and does not limit your access.')}
       </span>
       <span className="verify-actions">
         {devUrl && <a href={devUrl} target="_blank" rel="noreferrer">{t('Open the activation link')}</a>}
-        <button type="button" className="btn btn-ghost" onClick={resend} disabled={busy}>
-          {t('Resend activation email')}
-        </button>
+        {user.mailEnabled !== false && (
+          <button type="button" className="btn btn-ghost" onClick={resend} disabled={busy}>
+            {t('Resend activation email')}
+          </button>
+        )}
       </span>
     </div>
   );

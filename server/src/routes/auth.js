@@ -9,7 +9,10 @@ const logger = require('../logger');
 const { validate } = require('../middleware/errors');
 const { ApiError, authenticate, loadValidRefreshToken, signAccessToken } = require('../middleware/auth');
 const { generateRefreshToken, hashToken } = require('../utils/tokens');
-const { sendEmail } = require('../utils/mailer');
+const { sendEmail, activeProvider } = require('../utils/mailer');
+
+// A boolean only, never the key: lets the UI hide mail features on a demo with no provider.
+const mailEnabled = () => activeProvider() !== 'console';
 
 const router = express.Router();
 
@@ -122,6 +125,7 @@ router.post(
         user,
         accessToken: signAccessToken(user),
         emailVerificationSent: Boolean(verification.delivered),
+        mailEnabled: mailEnabled(),
         devVerifyUrl: devLink(verification.link),
       });
     } catch (err) {
@@ -147,6 +151,7 @@ router.post(
       res.json({
         user: { id: user.id, name: user.name, email: user.email, role: user.role, email_verified: user.email_verified },
         accessToken: signAccessToken(user),
+        mailEnabled: mailEnabled(),
       });
     } catch (err) {
       next(err);
@@ -224,6 +229,7 @@ router.post('/resend-verification', authLimiter, authenticate, async (req, res, 
       ok: true,
       alreadyVerified: false,
       sent: Boolean(verification.delivered),
+      mailEnabled: mailEnabled(),
       devVerifyUrl: devLink(verification.link),
     });
   } catch (err) {
@@ -232,7 +238,7 @@ router.post('/resend-verification', authLimiter, authenticate, async (req, res, 
 });
 
 router.get('/me', authenticate, (req, res) => {
-  res.json({ user: req.user });
+  res.json({ user: req.user, mailEnabled: mailEnabled() });
 });
 
 module.exports = router;
