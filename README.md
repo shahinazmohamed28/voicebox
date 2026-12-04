@@ -79,7 +79,8 @@ Seeded demo tracking codes: `VB-DEMO1234`, `VB-DEMO2000`, `VB-DEMO3000`, `VB-DEM
   mixed or unsure comments get no label. The dean sees nothing new. Limits: the model was
   trained on tweets and reviews, sarcasm and unlisted dialect words are missed, and no label
   means "not sure", not "neutral".
-- **Testing:** 79 backend API tests (Jest + Supertest) + 10 frontend component tests (Vitest + Testing Library)
+- **Anonymous text check:** anonymous complaints and feedback comments are scanned server-side; a university ID (also in Arabic digits), email or phone number is rejected with `IDENTITY_IN_TEXT`, and a phrase like "my name is" / "أنا اسمي" is accepted with a warning. Named complaints are not scanned. Pattern matching only; it cannot catch every way to identify yourself.
+- **Testing:** 88 backend API tests (Jest + Supertest) + 13 frontend component tests (Vitest + Testing Library)
 - **DevOps:** GitHub Actions CI on every push and pull request, then Vercel builds and promotes both projects on merge to `main` (see the pipeline below)
 
 ## Repository layout
@@ -185,8 +186,8 @@ or through the container `CMD`), not on every deploy.
 ### CI/CD pipeline
 
 1. A push or pull request to `main` starts `.github/workflows/ci.yml`: a PostgreSQL 16 service
-   container, then `npm run migrate && npm test` in `server` (79 tests) and
-   `npm test && npm run build` in `client` (10 tests).
+   container, then `npm run migrate && npm test` in `server` (88 tests) and
+   `npm test && npm run build` in `client` (13 tests).
 2. A merge to `main` is the deploy trigger. Vercel builds and promotes a production deployment
    for both projects automatically, so a green CI run is followed by a live deployment with no
    manual step and no deploy secret to manage.

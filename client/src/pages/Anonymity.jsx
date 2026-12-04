@@ -6,7 +6,7 @@ const SECTIONS = [
   { icon: '🕓', title: 'Timestamps are day-precise', body: 'Both feedback tables store the day, not the millisecond, so a submission record cannot be lined up against a feedback row to identify who wrote it.' },
   { icon: '👥', title: 'Small groups stay hidden', body: 'A lecturer sees averages and comments only after five responses exist. Below that, one student would be the whole average.' },
   { icon: '🖼️', title: 'Photos lose their metadata', body: 'Uploaded evidence is stripped of EXIF, GPS and camera data before it is stored, so a photo cannot reveal where or when it was taken.' },
-  { icon: '🔐', title: 'Nothing to hide behind a login', body: 'An anonymous complaint has no owner column to join on, so no account — not even the administrator — can turn it into a name. A complaint filed in your name stores that name, and only the dean can read it.' },
+  { icon: '🔐', title: 'Nothing to hide behind a login', body: 'Even an administrator with full database access sees ratings and anonymous complaints with no owner column to join on. A complaint filed under the student name is the one declared exception: the dean sees who filed it, and that link stays after the case is resolved.' },
 ];
 
 export default function Anonymity() {

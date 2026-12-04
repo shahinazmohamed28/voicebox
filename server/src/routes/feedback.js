@@ -6,6 +6,7 @@ const { validate } = require('../middleware/errors');
 const { ApiError, authenticate, requireRole } = require('../middleware/auth');
 const { findProfanity } = require('../utils/profanity');
 const { sanitizeText } = require('../utils/sanitize');
+const { findIdentifier, hasNameIntro } = require('../utils/identityScan');
 const { scoreFeedbackComment } = require('../ml/feedbackSentiment');
 
 const router = express.Router();
@@ -44,6 +45,12 @@ router.post(
       const comment = sanitizeText(req.body.comment, { maxLength: 2000 });
       const profanity = findProfanity(comment);
       if (profanity) throw new ApiError(422, 'PROFANITY', 'Your comment contains inappropriate language');
+      // Feedback is always anonymous: reject an ID, email or phone number in the comment,
+      // and warn (but accept) when the comment introduces a name.
+      if (findIdentifier(comment)) {
+        throw new ApiError(422, 'IDENTITY_IN_TEXT', 'Anonymous text must not contain an ID number, email or phone number');
+      }
+      const warnings = hasNameIntro(comment) ? ['NAME_PHRASE'] : [];
 
       const teaches = await db.query(
         'SELECT 1 FROM course_lecturers WHERE course_id = $1 AND lecturer_id = $2',
@@ -96,7 +103,7 @@ router.post(
           [req.user.id, lecturerId, courseId, semester]
         );
       });
-      res.status(201).json({ ok: true });
+      res.status(201).json({ ok: true, warnings });
     } catch (err) {
       if (err.code === UNIQUE_VIOLATION) {
         return next(new ApiError(409, 'DUPLICATE', 'You already submitted feedback for this course and lecturer'));

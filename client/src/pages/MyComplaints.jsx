@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useI18n } from '../i18n';
 import { useToast } from '../components/Toast';
+import { findIdentityHint } from '../identityHint';
 
 const CATEGORY_KEYS = ['inappropriate_conduct', 'grading_unfairness', 'discrimination', 'other'];
 
@@ -48,6 +49,9 @@ export default function MyComplaints() {
       setFile(null);
       load();
       toast.push(t('✅ Complaint submitted — save this code'));
+      if (anonymous && res.warnings && res.warnings.includes('NAME_PHRASE')) {
+        toast.push(t('Your text seems to introduce a name. If that is yours, the dean can read it.'));
+      }
     } catch (err) {
       setError(err.message);
       toast.push(err.message, 'error');
@@ -122,6 +126,13 @@ export default function MyComplaints() {
           <label className="field">
             <span>{t('What happened?')}</span>
             <textarea value={form.body} onChange={set('body')} maxLength={4000} required />
+            {anonymous && findIdentityHint(`${form.subject}\n${form.body}`) && (
+              <span className="form-error" role="status">
+                {findIdentityHint(`${form.subject}\n${form.body}`) === 'identifier'
+                  ? t('This looks like an ID, email or phone number. It will be rejected: remove it to stay anonymous.')
+                  : t('Your text seems to introduce a name. Remove it if you want to stay anonymous.')}
+              </span>
+            )}
             <span className="hint">
               {anonymous
                 ? t('Do not write your name — the dean never sees who filed it.')

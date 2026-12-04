@@ -13,12 +13,12 @@ export default function Landing() {
   return (
     <div className="page">
       <section className="hero">
-        <span className="eyebrow">{t('🎓 Built for universities · anonymous by design')}</span>
+        <span className="eyebrow">{t('🎓 Built for universities · anonymous by default')}</span>
         <h1>
           {t('Your voice matters.')} <span className="grad">{t('Your identity stays hidden.')}</span>
         </h1>
         <p>
-          {t('VoiceBox gives students a safe, structured way to rate their lecturers and report serious issues to the dean — with complete anonymity, guaranteed by design.')}
+          {t('VoiceBox gives students a safe, structured way to rate their lecturers and report serious issues to the dean. Anonymity is built into the database: feedback and anonymous complaints carry no student reference at all, and a named complaint is a deliberate, warned-about exception.')}
         </p>
         <div className="actions">
           {user ? (
@@ -33,7 +33,7 @@ export default function Landing() {
         </div>
         <div className="hero-stats">
           <div className="hs"><b>{t('5 roles')}</b><span>{t('student · lecturer · TA · dean · admin')}</span></div>
-          <div className="hs"><b>{t('100% anonymous')}</b><span>{t('no student data stored with feedback')}</span></div>
+          <div className="hs"><b>{t('Anonymous by default')}</b><span>{t('feedback rows carry no student reference')}</span></div>
           <div className="hs"><b>{t('Live replies')}</b><span>{t('real-time dean notifications')}</span></div>
         </div>
       </section>

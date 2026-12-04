@@ -92,6 +92,17 @@ as `docs/openapi.yaml` (OpenAPI 3). Highlights:
   encoding by React, no secrets in the repository (`.env` git-ignored, `.env.example`
   committed).
 - **Email verification:** implemented and switched on by a single environment variable (`RESEND_API_KEY`, `BREVO_API_KEY` or `SMTP_HOST`). The public demo runs without a mail provider, which is why the UI says verification is optional and hides the resend button there; the API exposes only a `mailEnabled` boolean, never a key.
+- **Identity scan on anonymous text.** A student can undo anonymity by typing an ID, email or
+  phone number into a comment. `server/src/utils/identityScan.js` rejects those patterns
+  (9-digit university ID including Arabic-Indic digits and `692 400 001` grouping, emails, Egyptian
+  mobiles and `+` international numbers) with the stable error code `IDENTITY_IN_TEXT`, before
+  anything is stored, and the response never echoes the text. A phrase that introduces a name
+  ("my name is", "أنا اسمي") is accepted but returns `warnings: ["NAME_PHRASE"]`, and the form shows
+  a live hint while the student types. It applies to anonymous complaints and to feedback
+  comments; a complaint filed in the student's own name is not scanned. It is plain pattern
+  matching, not ML. Limits: a name with no introducing phrase, a number spelled out in words or an
+  obfuscated email ("name at gmail dot com") is not caught, so the UI still tells students not to
+  write identifying details. Tests: `server/tests/identityScan.test.js`, `client/src/test/identityHint.test.js`.
 - **Abuse controls:** one rating per student/course/lecturer/semester, daily feedback cap.
 
 ## 6. Advanced Features (beyond CRUD)
@@ -170,12 +181,12 @@ as `docs/openapi.yaml` (OpenAPI 3). Highlights:
 
 ## 7. Testing
 
-89 automated tests (79 backend, 10 frontend), all passing:
+101 automated tests (88 backend, 13 frontend), all passing:
 
-- **Backend (Jest + supertest, real PostgreSQL):** 79 integration tests covering auth flows,
+- **Backend (Jest + supertest, real PostgreSQL):** 88 integration tests covering auth flows,
   RBAC rejection, feedback submission rules, anonymity guarantees (responses never include
   student identifiers), complaint lifecycle, tracking-code privacy, admin operations.
-- **Frontend (Vitest + Testing Library):** 10 component tests covering login validation, notification text and API error messages in Arabic and English,
+- **Frontend (Vitest + Testing Library):** 13 component tests covering login validation, notification text and API error messages in Arabic and English,
   protected-route redirection and the star-rating input.
 
 CI (GitHub Actions) provisions a PostgreSQL service and runs both suites on every push to
@@ -207,7 +218,7 @@ The system is deployed and running on free-tier infrastructure, with no card on 
   configuration answers 500 with `{"stage":"init","dependency":"env","missingEnv":[…]}`.
 - **CI/CD pipeline (two stages):** every push and pull request to `main` runs
   `.github/workflows/ci.yml` — a PostgreSQL service container, `npm run migrate && npm test`
-  for the API (79 tests) and `npm test && npm run build` for the client (10 tests). Merging to
+  for the API (88 tests) and `npm test && npm run build` for the client (13 tests). Merging to
   `main` is the deploy trigger: Vercel builds and promotes a production deployment for both
   projects automatically, so a green CI run is followed by a live deployment with no manual
   step. A commit whose Git author is not the Vercel account owner is blocked from deploying,
@@ -245,6 +256,8 @@ with the demo data seeded and the CI pipeline running on every push.
 - **Feedback comment labels** use a small word list plus the model at 70% confidence; sarcasm,
   mixed opinions and dialect words outside the list are missed, and it has no measured accuracy
   on real student comments.
+- **Identity scan** catches IDs, emails and phones, not every way a student could identify
+  themselves in free text (see section 5), so anonymity of the free text still depends partly on the writer.
 - **Notifications** are polled every 30 seconds on the deployed site (no WebSocket on Vercel).
 - **Named complaints** keep the student's identity with the dean after resolution (a declared
   rule); anonymising them after resolution is future work.

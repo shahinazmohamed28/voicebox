@@ -3,6 +3,7 @@ import { api } from '../api';
 import { useI18n } from '../i18n';
 import StarRating from '../components/StarRating';
 import { useToast } from '../components/Toast';
+import { findIdentityHint } from '../identityHint';
 
 const CATEGORIES = [
   ['overallStars', 'Overall rating'],
@@ -45,7 +46,7 @@ export default function FeedbackForm() {
     if (missing) return setError(t('Please rate every category'));
     setBusy(true);
     try {
-      await api('/feedback', {
+      const res = await api('/feedback', {
         method: 'POST',
         body: {
           courseId: Number(courseId),
@@ -57,6 +58,9 @@ export default function FeedbackForm() {
       });
       setDone(true);
       toast.push(t('Thank you — feedback submitted anonymously'));
+      if (res && res.warnings && res.warnings.includes('NAME_PHRASE')) {
+        toast.push(t('Your text seems to introduce a name. If that is yours, the lecturer can read it.'));
+      }
     } catch (err) {
       setError(err.message);
       toast.push(err.message, 'error');
@@ -117,6 +121,13 @@ export default function FeedbackForm() {
         <label className="field">
           <span>{t('Comment (optional)')}</span>
           <textarea value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} placeholder={t('What went well? What should improve?')} />
+          {findIdentityHint(comment) && (
+            <span className="form-error" role="status">
+              {findIdentityHint(comment) === 'identifier'
+                ? t('This looks like an ID, email or phone number. It will be rejected: remove it to stay anonymous.')
+                : t('Your text seems to introduce a name. Remove it if you want to stay anonymous.')}
+            </span>
+          )}
           <span className="hint">{t('Abusive language is rejected automatically. Never include your name.')}</span>
         </label>
         <button className="btn btn-primary" disabled={busy || alreadySubmitted}>{busy ? t('Submitting…') : t('Submit anonymously')}</button>

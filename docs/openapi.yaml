@@ -144,7 +144,7 @@ paths:
       responses:
         '201': { description: Stored anonymously }
         '409': { description: Duplicate for this course/lecturer/semester }
-        '422': { description: Validation, profanity, or lecturer not assigned to course }
+        '422': { description: 'Validation, profanity, IDENTITY_IN_TEXT (ID, email or phone in the comment), or lecturer not assigned to course' }
         '429': { description: Daily feedback cap reached }
   /feedback/mine:
     get:
@@ -197,7 +197,7 @@ paths:
                 anonymous: { type: boolean, default: true, description: 'true = no identity stored anywhere (CHECK constraint); false = reporter_id is stored and the dean sees name, email and university ID, permanently' }
       responses:
         '201': { description: Created; trackingCode is returned once and stored only as a SHA-256 hash }
-        '422': { description: Validation or profanity }
+        '422': { description: 'Validation, profanity, or IDENTITY_IN_TEXT (anonymous text contains an ID, email or phone)' }
   /complaints/track/{code}:
     get:
       tags: [Complaints]

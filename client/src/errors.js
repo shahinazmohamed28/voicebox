@@ -19,6 +19,7 @@ const BY_CODE = {
   NOT_ASSIGNED: { en: 'This lecturer does not teach this course', ar: 'هذا المدرّس لا يُدرّس هذه المادة' },
   PROFANITY: { en: 'Your text contains inappropriate language, please rephrase it', ar: 'النص يحتوي على ألفاظ غير لائقة، أعد صياغته من فضلك' },
   BAD_FILE: { en: 'Only PNG/JPEG/WebP images or PDFs are allowed', ar: 'المسموح فقط صور PNG أو JPEG أو WebP أو ملفات PDF' },
+  IDENTITY_IN_TEXT: { en: 'Remove any ID number, email or phone number from the text: anonymous text must not identify you', ar: 'شيل أي رقم جامعي أو إيميل أو رقم تليفون من النص، النص المجهول لازم ميدلّش على هويتك' },
   RATE_LIMITED: { en: 'Too many attempts, try again later', ar: 'محاولات كثيرة، حاول مرة أخرى لاحقًا' },
   VERIFY_INVALID: { en: 'This activation link is invalid or has expired', ar: 'رابط التفعيل غير صالح أو منتهي' },
   SELF_DELETE: { en: 'You cannot delete your own account', ar: 'لا يمكنك حذف حسابك الشخصي' },

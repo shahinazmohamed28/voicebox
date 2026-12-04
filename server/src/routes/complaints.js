@@ -11,6 +11,7 @@ const { sanitizeText } = require('../utils/sanitize');
 const { stripImageMetadata } = require('../utils/imageMeta');
 const { generateTrackingCode, hashTrackingCode } = require('../utils/tokens');
 const { scoreComplaint } = require('../ml/scorer');
+const { findIdentifier, hasNameIntro } = require('../utils/identityScan');
 const { pushToUser } = require('../ws');
 
 const router = express.Router();
@@ -81,6 +82,18 @@ router.post(
       const bad = findProfanity(subject) || findProfanity(text);
       if (bad) throw new ApiError(422, 'PROFANITY', 'Your complaint contains inappropriate language');
 
+      // Anonymous complaints only: an ID, email or phone number in the text would undo the
+      // anonymity, so it is rejected. A name phrase is accepted with a warning. A complaint
+      // filed in the student's own name is not scanned.
+      let warnings = [];
+      if (anonymous) {
+        const joined = `${subject}\n${text}`;
+        if (findIdentifier(joined)) {
+          throw new ApiError(422, 'IDENTITY_IN_TEXT', 'Anonymous text must not contain an ID number, email or phone number');
+        }
+        if (hasNameIntro(joined)) warnings = ['NAME_PHRASE'];
+      }
+
       // Strip EXIF/GPS before the bytes leave the server.
       const evidence = req.file
         ? { buffer: stripImageMetadata(req.file.buffer, req.file.mimetype), mimetype: req.file.mimetype }
@@ -119,7 +132,7 @@ router.post(
           throw err;
         }
       }
-      res.status(201).json({ id: created.rows[0].id, trackingCode: code, anonymous });
+      res.status(201).json({ id: created.rows[0].id, trackingCode: code, anonymous, warnings });
     } catch (err) {
       next(err);
     }

@@ -28,11 +28,11 @@ const AR = {
   'Language': 'اللغة',
 
   // ---- landing ----
-  '🎓 Built for universities · anonymous by design': '🎓 مصمّم للجامعات · سري بطبيعته',
+  '🎓 Built for universities · anonymous by default': '🎓 مصمّم للجامعات · مجهول افتراضيًا',
   'Your voice matters.': 'صوتك مهم.',
   'Your identity stays hidden.': 'وهويتك تبقى مخفية.',
-  'VoiceBox gives students a safe, structured way to rate their lecturers and report serious issues to the dean — with complete anonymity, guaranteed by design.':
-    'VoiceBox يمنح الطلاب طريقة آمنة ومنظّمة لتقييم أساتذتهم والإبلاغ عن المشكلات الجدية إلى العميد — بسرية كاملة مضمونة في تصميم النظام نفسه.',
+  'VoiceBox gives students a safe, structured way to rate their lecturers and report serious issues to the dean. Anonymity is built into the database: feedback and anonymous complaints carry no student reference at all, and a named complaint is a deliberate, warned-about exception.':
+    'VoiceBox يمنح الطلاب طريقة آمنة ومنظّمة لتقييم أساتذتهم والإبلاغ عن المشكلات الجدية إلى العميد. السرية مبنية في تصميم قاعدة البيانات: التقييمات والشكاوى المجهولة مفيهاش أي ربط بالطالب، والشكوى المسماة استثناء بيتأكد منه الطالب قبل الإرسال.',
   'Open your workspace': 'افتح مساحتك',
   'Create an account': 'أنشئ حسابًا',
   'Track a complaint': 'تابع شكوى',
@@ -42,8 +42,8 @@ const AR = {
   'Feedback is always anonymous. A complaint is anonymous unless you choose to file it in your name — and then only the dean sees who you are.':
     'التقييم مجهول دايمًا. الشكوى مجهولة إلا لو اخترتي تقديمها باسمك، وساعتها العميد بس هو اللي يشوف مين إنتي.',
   'student · lecturer · dean · admin': 'طالب · مدرّس · عميد · مدير نظام',
-  '100% anonymous': 'سرية ١٠٠٪',
-  'no student data stored with feedback': 'لا تُحفظ أي بيانات طالب مع التقييم',
+  'Anonymous by default': 'مجهول افتراضيًا',
+  'feedback rows carry no student reference': 'التقييمات مفيهاش أي مرجع للطالب',
   'Live replies': 'ردود فورية',
   'real-time dean notifications': 'إشعارات فورية من العميد',
   'How it works': 'كيف يعمل',
@@ -88,6 +88,10 @@ const AR = {
   'High urgency': 'استعجال عالي',
   'Medium urgency': 'استعجال متوسط',
   'Low urgency': 'استعجال منخفض',
+  'This looks like an ID, email or phone number. It will be rejected: remove it to stay anonymous.': 'ده شكله رقم جامعي أو إيميل أو رقم تليفون. هيترفض: شيله عشان تفضل مجهول.',
+  'Your text seems to introduce a name. Remove it if you want to stay anonymous.': 'النص شكله بيعرّف باسم. شيله لو عايز تفضل مجهول.',
+  'Your text seems to introduce a name. If that is yours, the dean can read it.': 'النص شكله فيه اسم. لو ده اسمك، العميد هيقراه.',
+  'Your text seems to introduce a name. If that is yours, the lecturer can read it.': 'النص شكله فيه اسم. لو ده اسمك، المدرّس هيقراه.',
   'Positive comment': 'تعليق إيجابي',
   'Negative comment': 'تعليق سلبي',
   'Automatic label from the comment text only. It can be wrong, and no label means not sure.': 'تصنيف تلقائي من نص التعليق فقط. ممكن يغلط، وغياب التصنيف معناه إن النظام مش متأكد.',
@@ -322,8 +326,8 @@ const AR = {
   'Uploaded evidence is stripped of EXIF, GPS and camera data before it is stored, so a photo cannot reveal where or when it was taken.':
     'المرفقات تُنزع منها بيانات EXIF والموقع والكاميرا قبل الحفظ، فلا تكشف الصورة مكان أو وقت التقاطها.',
   'Nothing to hide behind a login': 'لا شيء مخفي خلف تسجيل الدخول',
-  'Even an administrator with full database access sees ratings and complaints without any owner column to join on.':
-    'حتى مدير النظام بصلاحية كاملة على قاعدة البيانات يرى التقييمات والشكاوى دون أي عمود مالك يمكن الربط به.',
+  'Even an administrator with full database access sees ratings and anonymous complaints with no owner column to join on. A complaint filed under the student name is the one declared exception: the dean sees who filed it, and that link stays after the case is resolved.':
+    'حتى مدير النظام بصلاحية كاملة على قاعدة البيانات يرى التقييمات والشكاوى المجهولة من غير أي عمود مالك يربطها بالطالب. الاستثناء المعلن هو الشكوى المسماة: العميد بس هو اللي يشوف صاحبها، والربط بيفضل حتى بعد ما الحالة تتحل.',
   'Back to home': 'العودة للرئيسية',
 
   // ---- email verification ----
