@@ -103,6 +103,35 @@ as `docs/openapi.yaml` (OpenAPI 3). Highlights:
    Vercel Cron in production.
 3. **Cloud media uploads (Cloudinary):** complaint evidence (image/PDF) uploads via signed
    server-side stream; the database stores only the resulting URL.
+4. **Machine learning on complaint text (sentiment + urgency).** Every complaint is scored at
+   submit time from its subject and body only, and the dean's inbox shows the labels, filters on
+   them and sorts by urgency.
+
+   - **Sentiment** is a TF-IDF + softmax classifier trained offline on 4,883 public polarity
+     rows: 2,840 negative and 2,043 positive, from Arabic tweets (ASTD) and English review
+     sentences (SST-2). Vocabulary: 12,245 unigram and bigram terms. On a held-out test set of
+     489 rows the accuracy is **0.7485**; per class, negative precision 0.739 / recall 0.855 /
+     F1 0.793 and positive precision 0.766 / recall 0.612 / F1 0.681. The confusion matrix is in
+     `ml/sentiment_metrics.md`.
+   - **Urgency** is a three-class model (low / medium / high) trained on a hand-written bilingual
+     seed set of 113 complaint sentences labelled against a published rubric. 5-fold
+     cross-validation gives **accuracy 0.5752** (low F1 0.615, medium 0.438, high 0.636); it is
+     weaker than the sentiment model because the seed set is small, and it is paired with a
+     published rule overlay that forces "high" on explicit harassment, threat, assault, bribery
+     or safety terms and raises an ignored or repeated problem to at least "medium". Metrics:
+     `ml/urgency_metrics.md`.
+   - **Where it runs.** Training is Python, standard library only (`ml/build_*.py`), and produces
+     two JSON artifacts (778 KB and 112 KB) under `server/ml/models/`. The API re-implements the
+     same tokeniser and vectoriser in JavaScript (`server/src/ml/scorer.js`), so scoring is a
+     dot product per term: no Python runtime, no GPU and no network call on Vercel Hobby.
+   - **Anonymity.** The scorer receives only `subject` and `body`. It never reads a name, an
+     email or a university ID, its output is written onto the complaint row, and an anonymous
+     complaint has no reporter column to join the result back to. A test asserts that the
+     scorer's output keys and values contain no identity field (`server/tests/ml.test.js`).
+   - **Limits.** Public training text is tweets and reviews, not university complaints; the
+     urgency seed set is written by the author; and free text that names its author is still
+     free text. `ml/labeling-sheet.csv` holds 100 real rows for the owner to label, which is the
+     cheapest way to raise the urgency numbers.
 
 ## 7. Testing
 

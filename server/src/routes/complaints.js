@@ -10,6 +10,7 @@ const { findProfanity } = require('../utils/profanity');
 const { sanitizeText } = require('../utils/sanitize');
 const { stripImageMetadata } = require('../utils/imageMeta');
 const { generateTrackingCode, hashTrackingCode } = require('../utils/tokens');
+const { scoreComplaint } = require('../ml/scorer');
 const { pushToUser } = require('../ws');
 
 const router = express.Router();
@@ -86,16 +87,38 @@ router.post(
         : null;
       const attachmentUrl = evidence ? await uploadEvidence(evidence.buffer, evidence.mimetype) : null;
 
+      // Sentiment and urgency come from the text alone (server/src/ml/scorer.js):
+      // no identifier is read, and the result is stored on the complaint row.
+      const scoring = scoreComplaint({ subject, body: text });
       const code = generateTrackingCode();
-      const created = await db.query(
-        `INSERT INTO complaints (tracking_code_hash, category, subject, body, course_id, lecturer_id,
-                                 attachment_url, is_anonymous, reporter_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-        [
-          hashTrackingCode(code), category, subject, text, courseId || null, lecturerId || null, attachmentUrl,
-          anonymous, anonymous ? null : req.user.id,
-        ]
-      );
+      const values = [
+        hashTrackingCode(code), category, subject, text, courseId || null, lecturerId || null, attachmentUrl,
+        anonymous, anonymous ? null : req.user.id,
+        scoring.sentiment, scoring.sentimentScore, scoring.urgency, scoring.urgencyScore,
+      ];
+      let created;
+      try {
+        created = await db.query(
+          `INSERT INTO complaints (tracking_code_hash, category, subject, body, course_id, lecturer_id,
+                                   attachment_url, is_anonymous, reporter_id,
+                                   sentiment, sentiment_score, urgency, urgency_score, scored_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now()) RETURNING id`,
+          values
+        );
+      } catch (err) {
+        // 42703 = undefined column: the scoring migration has not run on this
+        // database yet. Filing a complaint must not fail because of that.
+        if (err && err.code === '42703') {
+          created = await db.query(
+            `INSERT INTO complaints (tracking_code_hash, category, subject, body, course_id, lecturer_id,
+                                     attachment_url, is_anonymous, reporter_id)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+            values.slice(0, 9)
+          );
+        } else {
+          throw err;
+        }
+      }
       res.status(201).json({ id: created.rows[0].id, trackingCode: code, anonymous });
     } catch (err) {
       next(err);

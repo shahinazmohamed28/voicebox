@@ -28,7 +28,7 @@ export default function DeanDashboard() {
   const { t, categoryLabel, statusLabel } = useI18n();
   const toast = useToast();
   const [stats, setStats] = useState(null);
-  const [filters, setFilters] = useState({ status: '', category: '' });
+  const [filters, setFilters] = useState({ status: '', category: '', urgency: '', sentiment: '' });
   const [page, setPage] = useState(1);
   const [inbox, setInbox] = useState({ data: [], total: 0, limit: 8 });
   const [selected, setSelected] = useState(null);
@@ -44,6 +44,9 @@ export default function DeanDashboard() {
     const params = new URLSearchParams({ page, limit: 8 });
     if (filters.status) params.set('status', filters.status);
     if (filters.category) params.set('category', filters.category);
+    if (filters.urgency) params.set('urgency', filters.urgency);
+    if (filters.sentiment) params.set('sentiment', filters.sentiment);
+    if (filters.urgency) params.set('sort', 'urgency');
     api(`/dean/complaints?${params}`).then(setInbox).catch((e) => setError(e.message));
   }, [filters, page]);
   useEffect(loadInbox, [loadInbox]);
@@ -148,11 +151,26 @@ export default function DeanDashboard() {
               {CATEGORY_KEYS.map((v) => <option key={v} value={v}>{categoryLabel(v)}</option>)}
             </select>
           </label>
+          <label>{t('Urgency')}
+            <select value={filters.urgency} onChange={(e) => { setPage(1); setFilters((f) => ({ ...f, urgency: e.target.value })); }}>
+              <option value="">{t('All')}</option>
+              <option value="high">{t('High')}</option>
+              <option value="medium">{t('Medium')}</option>
+              <option value="low">{t('Low')}</option>
+            </select>
+          </label>
+          <label>{t('Sentiment')}
+            <select value={filters.sentiment} onChange={(e) => { setPage(1); setFilters((f) => ({ ...f, sentiment: e.target.value })); }}>
+              <option value="">{t('All')}</option>
+              <option value="negative">{t('Negative')}</option>
+              <option value="positive">{t('Positive')}</option>
+            </select>
+          </label>
         </div>
         {inbox.data.length === 0 && <div className="empty">{t('No complaints match these filters 🎉')}</div>}
         <div className="table-wrap">
           <table className="data">
-            <thead><tr><th>{t('Subject')}</th><th>{t('Filed by')}</th><th>{t('Category')}</th><th>{t('Lecturer')}</th><th>{t('Status')}</th><th>{t('Filed')}</th><th></th></tr></thead>
+            <thead><tr><th>{t('Subject')}</th><th>{t('Filed by')}</th><th>{t('Auto-analysis')}</th><th>{t('Category')}</th><th>{t('Lecturer')}</th><th>{t('Status')}</th><th>{t('Filed')}</th><th></th></tr></thead>
             <tbody>
               {inbox.data.map((c) => (
                 <tr key={c.id}>
@@ -161,6 +179,10 @@ export default function DeanDashboard() {
                     {c.is_anonymous
                       ? <span className="badge">{t('Anonymous 🔒')}</span>
                       : <span className="badge ok">{c.reporter_name || t('Named')}</span>}
+                  </td>
+                  <td>
+                    {c.urgency && <span className={`badge ${c.urgency}`}>{t(c.urgency === 'high' ? 'High' : c.urgency === 'medium' ? 'Medium' : 'Low')}</span>}
+                    {c.sentiment && <span className="hint" style={{ marginInlineStart: 6 }}>{t(c.sentiment === 'negative' ? 'Negative' : 'Positive')}</span>}
                   </td>
                   <td>{categoryLabel(c.category)}</td>
                   <td>{c.lecturer_name || '—'}{c.course_code ? ` (${c.course_code})` : ''}</td>
@@ -192,6 +214,13 @@ export default function DeanDashboard() {
               </p>
               <p className="hint" style={{ margin: '4px 0 0' }}>{t('This student chose to file in their name.')}</p>
             </div>
+          )}
+          {(selected.urgency || selected.sentiment) && (
+            <p className="hint">
+              {t('Text analysis')}: {selected.urgency ? t(selected.urgency === 'high' ? 'High urgency' : selected.urgency === 'medium' ? 'Medium urgency' : 'Low urgency') : '—'}
+              {selected.sentiment ? ` · ${t(selected.sentiment === 'negative' ? 'Negative sentiment' : 'Positive sentiment')}` : ''}
+              {typeof selected.urgency_score === 'number' ? ` · ${(selected.urgency_score * 100).toFixed(0)}%` : ''}
+            </p>
           )}
           <p>{selected.body}</p>
           {selected.attachment_url && (

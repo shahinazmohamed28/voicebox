@@ -72,6 +72,21 @@ const AR = {
   'Get started free': 'ابدأ مجانًا',
   'Anonymous academic feedback & complaints': 'تقييم وشكاوى أكاديمية مجهولة',
   'Read how anonymity works': 'اقرأ كيف تعمل السرية',
+  Urgency: 'الاستعجال',
+  Sentiment: 'المشاعر',
+  High: 'عالي',
+  Medium: 'متوسط',
+  Low: 'منخفض',
+  Negative: 'سلبي',
+  Positive: 'إيجابي',
+  'Auto-analysis': 'تحليل تلقائي',
+  'Text analysis': 'تحليل النص',
+  'High urgency': 'استعجال عالي',
+  'Medium urgency': 'استعجال متوسط',
+  'Low urgency': 'استعجال منخفض',
+  'Negative sentiment': 'نبرة سلبية',
+  'Positive sentiment': 'نبرة إيجابية',
+
 
   // ---- auth ----
   'Honest feedback needs a safe place.': 'التقييم الصادق يحتاج مكانًا آمنًا.',

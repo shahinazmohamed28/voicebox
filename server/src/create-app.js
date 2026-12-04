@@ -81,6 +81,20 @@ function createApp() {
         CRON_SECRET: Boolean(process.env.CRON_SECRET),
       },
       framework: app.locals.framework || null,
+      ml: (() => {
+        try {
+          const { loadModels } = require('./ml/scorer');
+          const models = loadModels();
+          return {
+            sentiment: Boolean(models.sentiment),
+            urgency: Boolean(models.urgency),
+            sentimentTerms: models.sentiment ? Object.keys(models.sentiment.idf).length : 0,
+            urgencyTerms: models.urgency ? Object.keys(models.urgency.idf).length : 0,
+          };
+        } catch (err) {
+          return { error: err.message };
+        }
+      })(),
       time: new Date().toISOString(),
     });
   });

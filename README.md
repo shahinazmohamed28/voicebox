@@ -66,7 +66,13 @@ Seeded demo tracking codes: `VB-DEMO1234`, `VB-DEMO2000`, `VB-DEMO3000`, `VB-DEM
 - **API docs:** interactive Swagger UI at `/api/docs` generated from `docs/openapi.yaml` (25 documented paths).
 - **Observability:** structured `pino` request logs (pretty in dev, JSON in production), request ids, `/api/health` that checks the database and returns 503 when it is down.
 - **UX details:** skeleton loaders instead of blank screens, toast notifications instead of `alert()`, custom 404 page, hover/press micro-animations on every button.
-- **Testing:** 61 backend API tests (Jest + Supertest) + 5 frontend component tests (Vitest + Testing Library)
+- **Machine learning (bonus):** every complaint is scored from its text only — sentiment
+  (TF-IDF + softmax, 0.749 accuracy on a held-out public test set) and urgency (low/medium/high,
+  0.575 cross-validated on a hand-written seed set plus a published rule overlay). The dean's
+  inbox shows both labels, filters on them and sorts by urgency. Training is Python standard
+  library (`ml/`), the artifacts are JSON under `server/ml/models/`, and the API scores in
+  JavaScript (`server/src/ml/scorer.js`) — see `ml/DATA.md` and the technical report.
+- **Testing:** 66 backend API tests (Jest + Supertest) + 5 frontend component tests (Vitest + Testing Library)
 - **DevOps:** GitHub Actions CI on every push and pull request, then Vercel builds and promotes both projects on merge to `main` (see the pipeline below)
 
 ## Repository layout
@@ -77,6 +83,7 @@ voicebox/
 ├── server/            # Express API + jobs + WebSockets
 │   ├── migrations/    # SQL migrations
 │   └── tests/         # Jest + Supertest API tests
+├── ml/                # model training (Python, stdlib only), data notes, metrics, labeling sheet
 ├── docs/              # SRS, ERD, OpenAPI spec, wireframes, defense guide (Arabic)
 ├── .github/workflows/ # CI pipeline (tests on push and PR)
 ├── Dockerfile         # alternative self-hosted path (not the live deployment)

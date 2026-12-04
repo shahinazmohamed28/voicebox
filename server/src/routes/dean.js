@@ -16,6 +16,9 @@ router.get(
   [
     query('status').optional().isIn(['new', 'under_review', 'resolved']),
     query('category').optional().isIn(['inappropriate_conduct', 'grading_unfairness', 'discrimination', 'other']),
+    query('urgency').optional().isIn(['low', 'medium', 'high']),
+    query('sentiment').optional().isIn(['negative', 'positive', 'unknown']),
+    query('sort').optional().isIn(['urgency', 'recent']),
     query('page').optional().isInt({ min: 1 }),
     query('limit').optional().isInt({ min: 1, max: 50 }),
   ],
@@ -34,18 +37,34 @@ router.get(
         params.push(req.query.category);
         where += ` AND c.category = $${params.length}`;
       }
+      if (req.query.urgency) {
+        params.push(req.query.urgency);
+        where += ` AND c.urgency = $${params.length}`;
+      }
+      if (req.query.sentiment) {
+        params.push(req.query.sentiment);
+        where += ` AND c.sentiment = $${params.length}`;
+      }
+      // Urgency sort is a CASE ladder so "high" comes before "medium" before "low"
+      // without a lookup table; ties fall back to recency.
+      const order = req.query.sort === 'recent'
+        ? 'ORDER BY c.created_at DESC'
+        : `ORDER BY c.escalated DESC,
+             CASE c.urgency WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END,
+             c.created_at DESC`;
       const total = await db.query(`SELECT count(*)::int AS n FROM complaints c ${where}`, params);
       params.push(limit, (page - 1) * limit);
       const result = await db.query(
         `SELECT c.id, c.category, c.subject, c.body, c.status, c.escalated, c.attachment_url,
                 c.is_anonymous, c.created_at, c.updated_at,
+                c.sentiment, c.sentiment_score, c.urgency, c.urgency_score,
                 co.code AS course_code, u.name AS lecturer_name,
                 s.name AS reporter_name, s.email AS reporter_email, s.university_id AS reporter_university_id
          FROM complaints c
          LEFT JOIN courses co ON co.id = c.course_id
          LEFT JOIN users u ON u.id = c.lecturer_id
          LEFT JOIN users s ON s.id = c.reporter_id AND c.is_anonymous = false
-         ${where} ORDER BY c.escalated DESC, c.created_at DESC
+         ${where} ${order}
          LIMIT $${params.length - 1} OFFSET $${params.length}`,
         params
       );
