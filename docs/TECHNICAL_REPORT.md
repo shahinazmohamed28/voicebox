@@ -194,6 +194,11 @@ The system is deployed and running on free-tier infrastructure, with no card on 
 - The API is one Express app behind Vercel's Express preset: `server/src/index.js` imports
   express, exports the app, and skips `listen()`, the WebSocket server and the cron scheduler
   when `VERCEL` is set. Routes that need a socket fall back to polling.
+- **What runs where.** Vercel functions are serverless and cannot keep a WebSocket open, so on
+  the deployed site WebSocket is **not used**: the client polls the notifications endpoint every
+  30 seconds, and the scheduled jobs run through the secret-protected `/internal` cron routes.
+  Locally the same code runs a real `ws` server at `/ws` and node-cron. Moving to a host with
+  long-lived connections is listed under future work.
 - `CLIENT_URL` on the API project must equal the frontend origin, or CORS blocks the browser.
   Changing the client domain means updating that variable and redeploying the API.
 - `/api/health` proves the database is reachable and returns
@@ -225,6 +230,24 @@ domain, a relational model with a deliberate anonymity architecture, enforced RB
 and scheduled processing, a tested API, and a polished, accessible interface. It is deployed and
 reachable over public HTTPS — React on Vercel, the Express API on Vercel, PostgreSQL on Neon —
 with the demo data seeded and the CI pipeline running on every push.
+
+## Known limitations
+
+- **Urgency model.** Trained on a hand-written seed of 113 bilingual complaint sentences;
+  5-fold cross-validation accuracy is 0.575, so it is a triage aid, not a verdict. The rule
+  overlay (explicit harassment, threat, bribery or safety words force "high") exists because the
+  model alone is weak, and it matches words, so a complaint that avoids those words can still
+  rank low.
+- **Sentiment.** The models were trained on tweets and movie reviews, not university text;
+  held-out accuracy 0.7485 does not carry over to complaints or teaching comments. It is hidden
+  from the dean for that reason and used only as a lecturer-side label on feedback comments,
+  where no label means "not sure".
+- **Feedback comment labels** use a small word list plus the model at 70% confidence; sarcasm,
+  mixed opinions and dialect words outside the list are missed, and it has no measured accuracy
+  on real student comments.
+- **Notifications** are polled every 30 seconds on the deployed site (no WebSocket on Vercel).
+- **Named complaints** keep the student's identity with the dean after resolution (a declared
+  rule); anonymising them after resolution is future work.
 
 ## 11. Future work
 

@@ -33,8 +33,12 @@ const NEGATIVE = [
   'never answers', 'does not answer', 'disrespectful', 'unhelpful', 'crowded', 'rushed', 'useless',
   'سيء', 'وحش', 'وحشه', 'ممل', 'مملل', 'معقد', 'مش واضح', 'غير واضح', 'مش عادل', 'غير عادل', 'متاخر', 'بيتاخر',
   'سريع جدا', 'بطيء', 'بيتجاهل', 'مش بيرد', 'مبيردش', 'مش بيشرح', 'مبيشرحش', 'عصبي', 'قليل الاحترام',
-  'مش منظم', 'غير منظم', 'ضعيف', 'مش مفيد', 'اسوا', 'مزعج', 'صعب', 'محتاج', 'محتاجين',
+  'مش منظم', 'غير منظم', 'ضعيف', 'مش مفيد', 'اسوا', 'مزعج', 'صعب',
 ];
+// "Needs more ..." is not a complaint by itself ("ممتاز محتاج أكتر منه" is praise), so these
+// words never make a label negative. Next to a positive word and a contrast word they make
+// the comment mixed, which gets no label.
+const NEEDS = ['محتاج', 'محتاجين', 'needs', 'need to'];
 const NEGATORS = ['not', 'no', 'never', 'isnt', "isn't", 'dont', "don't", 'مش', 'مو', 'ماهو', 'لا', 'مفيش', 'غير', 'ما'];
 
 const CONTRAST = ['بس', 'لكن', 'لاكن', 'but', 'however', 'although', 'though'];
@@ -74,6 +78,7 @@ function scoreFeedbackComment(comment) {
   // "Good but ...": both sides present around a contrast word is a mixed comment, so no label.
   const hasContrast = CONTRAST.some((w) => signalPattern(w).test(text));
   if (hasContrast && positive > 0 && negative > 0) return null;
+  if (hasContrast && positive > 0 && NEEDS.some((w) => signalPattern(w).test(text))) return null;
   if (positive - negative >= 1 && positive > negative) return { sentiment: 'positive', score: 1, source: 'lexicon' };
   if (negative - positive >= 1 && negative > positive) return { sentiment: 'negative', score: 1, source: 'lexicon' };
   if (positive > 0 && positive === negative) return null; // mixed comment

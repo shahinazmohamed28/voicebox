@@ -21,6 +21,8 @@ describe('lecturer feedback comment sentiment', () => {
     expect(scoreFeedbackComment('التفاعل كويس بس الأمثلة محتاجة تكون أوضح')).toBeNull();
     expect(scoreFeedbackComment('المادة صعبة بس الشرح بيخليها مفهومة')).toBeNull();
     expect(scoreFeedbackComment('Great explanations however the slides are boring')).toBeNull();
+    // "needs" alone never makes a comment negative
+    expect(scoreFeedbackComment('ممتاز محتاج أكتر منه').sentiment).toBe('positive');
     // contrast word with only one side still labels
     expect(scoreFeedbackComment('الشرح ممتاز بس الوقت قصير').sentiment).toBe('positive');
   });

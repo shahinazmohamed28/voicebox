@@ -168,6 +168,12 @@ API environment variables: `DATABASE_URL` (pooled Neon string), `JWT_ACCESS_SECR
 and the five `SEED_*_PASSWORD` variables used the one time the seed runs. Optional:
 `RESEND_API_KEY` / `BREVO_API_KEY`, `EMAIL_FROM`, `CLOUDINARY_URL`.
 
+**What runs where.** Both projects are on Vercel (serverless). A serverless function cannot hold a
+WebSocket open, so on Vercel the WebSocket server and the cron scheduler do **not** run: the
+client polls `/notifications` every 30 seconds instead, and the weekly summary job is triggered
+through the protected `/internal` cron routes. Run locally (`npm run dev`), the same code uses a
+real WebSocket at `/ws` and node-cron.
+
 `CLIENT_URL` must equal the frontend origin exactly (`https://voiceboxapp-shahinaz-mohamed.vercel.app`).
 If the client moves to another domain, update `CLIENT_URL` and redeploy the API, otherwise the
 browser blocks every call with a CORS error.
@@ -180,7 +186,7 @@ or through the container `CMD`), not on every deploy.
 
 1. A push or pull request to `main` starts `.github/workflows/ci.yml`: a PostgreSQL 16 service
    container, then `npm run migrate && npm test` in `server` (79 tests) and
-   `npm test && npm run build` in `client` (5 tests).
+   `npm test && npm run build` in `client` (10 tests).
 2. A merge to `main` is the deploy trigger. Vercel builds and promotes a production deployment
    for both projects automatically, so a green CI run is followed by a live deployment with no
    manual step and no deploy secret to manage.
