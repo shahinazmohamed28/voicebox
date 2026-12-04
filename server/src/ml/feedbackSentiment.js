@@ -7,7 +7,8 @@
  *
  * How it decides:
  *  1. Comments under 3 words or 10 letters get no label.
- *  2. A small word list (English and Egyptian/Modern Standard Arabic) for the things
+ *  2. A mixed comment (both sides present around "but"/"بس"/"لكن") gets no label.
+ *     A small word list (English and Egyptian/Modern Standard Arabic) for the things
  *     students actually say about teaching. A negated word ("not clear", "مش واضح")
  *     counts for the opposite side. A clear winner decides the label.
  *  3. If the list has no clear winner, the TF-IDF model from scorer.js decides, but
@@ -24,7 +25,7 @@ const POSITIVE = [
   'engaging', 'patient', 'respectful', 'supportive', 'friendly', 'good', 'best', 'love', 'enjoy', 'enjoyed',
   'easy to understand', 'understandable', 'knowledgeable', 'professional', 'fair', 'thank', 'thanks', 'recommend',
   'ممتاز', 'رائع', 'جميل', 'حلو', 'كويس', 'جيد', 'محترم', 'متعاون', 'صبور', 'واضح', 'بيشرح كويس', 'شرح ممتاز',
-  'شرحه حلو', 'مفيد', 'منظم', 'متميز', 'شكرا', 'تسلم', 'افضل', 'بحب', 'استفدت', 'مرن', 'عادل',
+  'شرحه حلو', 'مفيد', 'منظم', 'متميز', 'شكرا', 'تسلم', 'افضل', 'بحب', 'استفدت', 'مرن', 'عادل', 'مفهوم',
 ];
 const NEGATIVE = [
   'bad', 'boring', 'confusing', 'unclear', 'unreadable', 'unfair', 'rude', 'late', 'disorganized', 'unorganized',
@@ -32,9 +33,11 @@ const NEGATIVE = [
   'never answers', 'does not answer', 'disrespectful', 'unhelpful', 'crowded', 'rushed', 'useless',
   'سيء', 'وحش', 'وحشه', 'ممل', 'مملل', 'معقد', 'مش واضح', 'غير واضح', 'مش عادل', 'غير عادل', 'متاخر', 'بيتاخر',
   'سريع جدا', 'بطيء', 'بيتجاهل', 'مش بيرد', 'مبيردش', 'مش بيشرح', 'مبيشرحش', 'عصبي', 'قليل الاحترام',
-  'مش منظم', 'غير منظم', 'ضعيف', 'مش مفيد', 'اسوا', 'مزعج', 'صعب',
+  'مش منظم', 'غير منظم', 'ضعيف', 'مش مفيد', 'اسوا', 'مزعج', 'صعب', 'محتاج', 'محتاجين',
 ];
 const NEGATORS = ['not', 'no', 'never', 'isnt', "isn't", 'dont', "don't", 'مش', 'مو', 'ماهو', 'لا', 'مفيش', 'غير', 'ما'];
+
+const CONTRAST = ['بس', 'لكن', 'لاكن', 'but', 'however', 'although', 'though'];
 
 const LABEL_CONFIDENCE = 0.7;
 
@@ -68,6 +71,9 @@ function scoreFeedbackComment(comment) {
   // A negated positive word reads negative and the other way round.
   const positive = pos.plain + neg.negated;
   const negative = neg.plain + pos.negated;
+  // "Good but ...": both sides present around a contrast word is a mixed comment, so no label.
+  const hasContrast = CONTRAST.some((w) => signalPattern(w).test(text));
+  if (hasContrast && positive > 0 && negative > 0) return null;
   if (positive - negative >= 1 && positive > negative) return { sentiment: 'positive', score: 1, source: 'lexicon' };
   if (negative - positive >= 1 && negative > positive) return { sentiment: 'negative', score: 1, source: 'lexicon' };
   if (positive > 0 && positive === negative) return null; // mixed comment

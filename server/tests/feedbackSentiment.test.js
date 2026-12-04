@@ -17,6 +17,14 @@ describe('lecturer feedback comment sentiment', () => {
     expect(scoreFeedbackComment('Clear explanation but boring slides')).toBeNull();
   });
 
+  test('a contrast word with both sides gives no label (mixed)', () => {
+    expect(scoreFeedbackComment('التفاعل كويس بس الأمثلة محتاجة تكون أوضح')).toBeNull();
+    expect(scoreFeedbackComment('المادة صعبة بس الشرح بيخليها مفهومة')).toBeNull();
+    expect(scoreFeedbackComment('Great explanations however the slides are boring')).toBeNull();
+    // contrast word with only one side still labels
+    expect(scoreFeedbackComment('الشرح ممتاز بس الوقت قصير').sentiment).toBe('positive');
+  });
+
   test('empty or too short comments get no label', () => {
     expect(scoreFeedbackComment('')).toBeNull();
     expect(scoreFeedbackComment(null)).toBeNull();

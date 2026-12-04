@@ -154,7 +154,9 @@ as `docs/openapi.yaml` (OpenAPI 3). Highlights:
      with negation ("مش واضح", "not clear"); if that is not decisive it uses the TF-IDF model
      above, but only when it is at least 70% confident. The reason for the word list is that the
      model alone mislabelled plain cases such as "boring and unreadable" as positive. Comments
-     under 3 words or 10 letters, empty comments and mixed comments get no label.
+     under 3 words or 10 letters, empty comments and mixed comments get no label. A comment is
+     treated as mixed when it has both positive and negative words around a contrast word
+     ("but", "بس", "لكن"); the first version guessed a side and mislabelled such comments.
      The label appears only in the lecturer's received-feedback view, and only when the
      five-response gate is open; below five the API returns no rows at all. Students and the dean
      get 403 on that endpoint. Tests: `server/tests/feedbackSentiment.test.js`.
@@ -168,9 +170,9 @@ as `docs/openapi.yaml` (OpenAPI 3). Highlights:
 
 ## 7. Testing
 
-88 automated tests (78 backend, 10 frontend), all passing:
+89 automated tests (79 backend, 10 frontend), all passing:
 
-- **Backend (Jest + supertest, real PostgreSQL):** 78 integration tests covering auth flows,
+- **Backend (Jest + supertest, real PostgreSQL):** 79 integration tests covering auth flows,
   RBAC rejection, feedback submission rules, anonymity guarantees (responses never include
   student identifiers), complaint lifecycle, tracking-code privacy, admin operations.
 - **Frontend (Vitest + Testing Library):** 10 component tests covering login validation, notification text and API error messages in Arabic and English,
@@ -200,7 +202,7 @@ The system is deployed and running on free-tier infrastructure, with no card on 
   configuration answers 500 with `{"stage":"init","dependency":"env","missingEnv":[…]}`.
 - **CI/CD pipeline (two stages):** every push and pull request to `main` runs
   `.github/workflows/ci.yml` — a PostgreSQL service container, `npm run migrate && npm test`
-  for the API (78 tests) and `npm test && npm run build` for the client (10 tests). Merging to
+  for the API (79 tests) and `npm test && npm run build` for the client (10 tests). Merging to
   `main` is the deploy trigger: Vercel builds and promotes a production deployment for both
   projects automatically, so a green CI run is followed by a live deployment with no manual
   step. A commit whose Git author is not the Vercel account owner is blocked from deploying,
