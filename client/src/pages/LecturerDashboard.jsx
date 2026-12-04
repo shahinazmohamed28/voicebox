@@ -205,6 +205,15 @@ export default function LecturerDashboard() {
             {feedback && !feedback.locked && feedback.data.map((f) => (
               <div className="comment" key={f.id}>
                 <Stars value={f.overall_stars} /> <strong>{f.course_code}</strong> · {f.semester}
+                {f.comment && f.comment_sentiment && (
+                  <span
+                    className={`badge ${f.comment_sentiment === 'positive' ? 'resolved' : 'negative'}`}
+                    style={{ marginInlineStart: 8 }}
+                    title={t('Automatic label from the comment text only. It can be wrong, and no label means not sure.')}
+                  >
+                    {f.comment_sentiment === 'positive' ? t('Positive comment') : t('Negative comment')}
+                  </span>
+                )}
                 {f.comment && <div style={{ marginTop: 6 }}>{f.comment}</div>}
                 <div className="meta">
                   {t('Explanation speed')} {f.speed_stars} · {t('Clarity of the material')} {f.clarity_stars} · {t('Interaction & engagement')} {f.interaction_stars} · {t('Organization')} {f.organization_stars}

@@ -72,6 +72,7 @@ erDiagram
         smallint interaction_stars
         smallint organization_stars
         text comment "NO student column: anonymous by design"
+        text comment_sentiment "positive/negative from the comment text only, NULL = no label (migration 007)"
     }
     feedback_submissions {
         int id PK

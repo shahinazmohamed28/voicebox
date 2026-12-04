@@ -163,6 +163,10 @@ const LABELS = {
  */
 function scoreComplaint(complaint) {
   const text = [complaint && complaint.subject, complaint && complaint.body].filter(Boolean).join('. ');
+  return scoreText(text);
+}
+
+function scoreText(text) {
   const models = loadModels();
   const result = {
     sentiment: 'unknown',
@@ -188,4 +192,4 @@ function scoreComplaint(complaint) {
   return result;
 }
 
-module.exports = { scoreComplaint, overlay, normalise, tokens, features, loadModels, HIGH_SIGNALS, MEDIUM_SIGNALS };
+module.exports = { scoreComplaint, scoreText, signalPattern, overlay, normalise, tokens, features, loadModels, HIGH_SIGNALS, MEDIUM_SIGNALS };

@@ -145,15 +145,32 @@ as `docs/openapi.yaml` (OpenAPI 3). Highlights:
      panel are gone. The model, the scoring and the database columns stay, as a documented
      experiment; its metrics and confusion matrix (`ml/sentiment_metrics.md`: negative 235
      correct / 40 wrong, positive 131 correct / 83 wrong on 489 held-out rows) are unchanged.
+   - **Sentiment on lecturer feedback comments (migration 007).** The sentiment idea moved to
+     where it is useful: the free-text comment on lecturer feedback. At submit time the comment
+     text alone (no stars, student or course) gets a `positive` or `negative` label, stored in
+     `feedback.comment_sentiment` the same way urgency is stored on complaints, and existing rows
+     were labelled by `server/src/backfill-feedback-sentiment.js`. The scorer
+     (`server/src/ml/feedbackSentiment.js`) first checks a small English and Arabic word list
+     with negation ("مش واضح", "not clear"); if that is not decisive it uses the TF-IDF model
+     above, but only when it is at least 70% confident. The reason for the word list is that the
+     model alone mislabelled plain cases such as "boring and unreadable" as positive. Comments
+     under 3 words or 10 letters, empty comments and mixed comments get no label.
+     The label appears only in the lecturer's received-feedback view, and only when the
+     five-response gate is open; below five the API returns no rows at all. Students and the dean
+     get 403 on that endpoint. Tests: `server/tests/feedbackSentiment.test.js`.
+     **Limits:** the model was trained on tweets and movie reviews, not teaching feedback; sarcasm,
+     mixed opinions and dialect words outside the list are missed; a missing label means "not
+     sure", not "neutral"; and it has not been measured on real student comments, so there is no
+     accuracy figure for it.
    - **Rule overlay.** Its signals match whole words (Arabic prefixes such as و ب ل ال are
      allowed), not fragments, so "سريع" (fast) is not read as "سري" (secret). It also covers
      bribery phrased without the word "bribe", such as "فلوس مقابل درجات" or "money for grades".
 
 ## 7. Testing
 
-81 automated tests (71 backend, 10 frontend), all passing:
+88 automated tests (78 backend, 10 frontend), all passing:
 
-- **Backend (Jest + supertest, real PostgreSQL):** 71 integration tests covering auth flows,
+- **Backend (Jest + supertest, real PostgreSQL):** 78 integration tests covering auth flows,
   RBAC rejection, feedback submission rules, anonymity guarantees (responses never include
   student identifiers), complaint lifecycle, tracking-code privacy, admin operations.
 - **Frontend (Vitest + Testing Library):** 10 component tests covering login validation, notification text and API error messages in Arabic and English,
@@ -183,7 +200,7 @@ The system is deployed and running on free-tier infrastructure, with no card on 
   configuration answers 500 with `{"stage":"init","dependency":"env","missingEnv":[…]}`.
 - **CI/CD pipeline (two stages):** every push and pull request to `main` runs
   `.github/workflows/ci.yml` — a PostgreSQL service container, `npm run migrate && npm test`
-  for the API (71 tests) and `npm test && npm run build` for the client (10 tests). Merging to
+  for the API (78 tests) and `npm test && npm run build` for the client (10 tests). Merging to
   `main` is the deploy trigger: Vercel builds and promotes a production deployment for both
   projects automatically, so a green CI run is followed by a live deployment with no manual
   step. A commit whose Git author is not the Vercel account owner is blocked from deploying,

@@ -73,7 +73,13 @@ Seeded demo tracking codes: `VB-DEMO1234`, `VB-DEMO2000`, `VB-DEMO3000`, `VB-DEM
   stored but deliberately hidden from the dean (see the technical report). Training is Python standard
   library (`ml/`), the artifacts are JSON under `server/ml/models/`, and the API scores in
   JavaScript (`server/src/ml/scorer.js`) — see `ml/DATA.md` and the technical report.
-- **Testing:** 71 backend API tests (Jest + Supertest) + 10 frontend component tests (Vitest + Testing Library)
+  Sentiment is applied to **lecturer feedback comments** instead: each comment gets a positive or
+  negative label (a word list first, the model only when it is at least 70% sure), shown to the
+  lecturer next to the comment and only once the five-response gate is open. Empty, very short,
+  mixed or unsure comments get no label. The dean sees nothing new. Limits: the model was
+  trained on tweets and reviews, sarcasm and unlisted dialect words are missed, and no label
+  means "not sure", not "neutral".
+- **Testing:** 78 backend API tests (Jest + Supertest) + 10 frontend component tests (Vitest + Testing Library)
 - **DevOps:** GitHub Actions CI on every push and pull request, then Vercel builds and promotes both projects on merge to `main` (see the pipeline below)
 
 ## Repository layout
@@ -173,7 +179,7 @@ or through the container `CMD`), not on every deploy.
 ### CI/CD pipeline
 
 1. A push or pull request to `main` starts `.github/workflows/ci.yml`: a PostgreSQL 16 service
-   container, then `npm run migrate && npm test` in `server` (71 tests) and
+   container, then `npm run migrate && npm test` in `server` (78 tests) and
    `npm test && npm run build` in `client` (5 tests).
 2. A merge to `main` is the deploy trigger. Vercel builds and promotes a production deployment
    for both projects automatically, so a green CI run is followed by a live deployment with no

@@ -6,6 +6,7 @@ const { validate } = require('../middleware/errors');
 const { ApiError, authenticate, requireRole } = require('../middleware/auth');
 const { findProfanity } = require('../utils/profanity');
 const { sanitizeText } = require('../utils/sanitize');
+const { scoreFeedbackComment } = require('../ml/feedbackSentiment');
 
 const router = express.Router();
 router.use(authenticate);
@@ -66,13 +67,30 @@ router.post(
           [req.user.id, lecturerId, courseId, semester]
         );
         if (dup.rowCount > 0) throw new ApiError(409, 'DUPLICATE', 'You already submitted feedback for this course and lecturer');
-        await client.query(
-          `INSERT INTO feedback (course_id, lecturer_id, semester, overall_stars, speed_stars,
-             clarity_stars, interaction_stars, organization_stars, comment)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-          [courseId, lecturerId, semester, req.body.overallStars, req.body.speedStars,
-           req.body.clarityStars, req.body.interactionStars, req.body.organizationStars, comment]
-        );
+        // Label comes from the comment text alone; null when there is nothing to label.
+        const label = scoreFeedbackComment(comment);
+        const starValues = [courseId, lecturerId, semester, req.body.overallStars, req.body.speedStars,
+          req.body.clarityStars, req.body.interactionStars, req.body.organizationStars, comment];
+        // A savepoint keeps the transaction usable if migration 007 has not run yet (42703).
+        await client.query('SAVEPOINT with_label');
+        try {
+          await client.query(
+            `INSERT INTO feedback (course_id, lecturer_id, semester, overall_stars, speed_stars,
+               clarity_stars, interaction_stars, organization_stars, comment,
+               comment_sentiment, comment_sentiment_score)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+            [...starValues, label ? label.sentiment : null, label ? label.score : null]
+          );
+        } catch (err) {
+          if (err.code !== '42703') throw err;
+          await client.query('ROLLBACK TO SAVEPOINT with_label');
+          await client.query(
+            `INSERT INTO feedback (course_id, lecturer_id, semester, overall_stars, speed_stars,
+               clarity_stars, interaction_stars, organization_stars, comment)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+            starValues
+          );
+        }
         await client.query(
           'INSERT INTO feedback_submissions (student_id, lecturer_id, course_id, semester) VALUES ($1,$2,$3,$4)',
           [req.user.id, lecturerId, courseId, semester]
@@ -144,7 +162,7 @@ router.get(
       const result = await db.query(
         `SELECT f.id, f.course_id, c.code AS course_code, c.name AS course_name, f.semester,
                 f.overall_stars, f.speed_stars, f.clarity_stars, f.interaction_stars,
-                f.organization_stars, f.comment, f.created_at
+                f.organization_stars, f.comment, f.comment_sentiment, f.created_at
          FROM feedback f JOIN courses c ON c.id = f.course_id
          ${where} ORDER BY f.created_at DESC, f.id DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
         params

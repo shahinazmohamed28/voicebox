@@ -88,6 +88,9 @@ const AR = {
   'High urgency': 'استعجال عالي',
   'Medium urgency': 'استعجال متوسط',
   'Low urgency': 'استعجال منخفض',
+  'Positive comment': 'تعليق إيجابي',
+  'Negative comment': 'تعليق سلبي',
+  'Automatic label from the comment text only. It can be wrong, and no label means not sure.': 'تصنيف تلقائي من نص التعليق فقط. ممكن يغلط، وغياب التصنيف معناه إن النظام مش متأكد.',
   'Negative sentiment': 'نبرة سلبية',
   'Positive sentiment': 'نبرة إيجابية',
 

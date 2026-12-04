@@ -385,6 +385,7 @@ table.data tr:last-child td { border-bottom: none; }
 .badge.under_review { background: var(--warn-soft); color: var(--warn); }
 .badge.resolved { background: var(--ok-soft); color: var(--ok); }
 .badge.escalated { background: var(--danger-soft); color: var(--danger); margin-left: 6px; }
+.badge.negative { background: var(--danger-soft); color: var(--danger); }
 
 .filters { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; align-items: end; }
 .filters label { font-size: 13px; font-weight: 600; color: var(--muted); display: grid; gap: 5px; }
