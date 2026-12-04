@@ -54,20 +54,27 @@ router.get(
              c.created_at DESC`;
       const total = await db.query(`SELECT count(*)::int AS n FROM complaints c ${where}`, params);
       params.push(limit, (page - 1) * limit);
-      const result = await db.query(
-        `SELECT c.id, c.category, c.subject, c.body, c.status, c.escalated, c.attachment_url,
+      const select = (withScoring) => `
+         SELECT c.id, c.category, c.subject, c.body, c.status, c.escalated, c.attachment_url,
                 c.is_anonymous, c.created_at, c.updated_at,
-                c.sentiment, c.sentiment_score, c.urgency, c.urgency_score,
+                ${withScoring ? 'c.sentiment, c.sentiment_score, c.urgency, c.urgency_score,' : ''}
                 co.code AS course_code, u.name AS lecturer_name,
                 s.name AS reporter_name, s.email AS reporter_email, s.university_id AS reporter_university_id
          FROM complaints c
          LEFT JOIN courses co ON co.id = c.course_id
          LEFT JOIN users u ON u.id = c.lecturer_id
          LEFT JOIN users s ON s.id = c.reporter_id AND c.is_anonymous = false
-         ${where} ${order}
-         LIMIT $${params.length - 1} OFFSET $${params.length}`,
-        params
-      );
+         ${where} ${withScoring ? order : 'ORDER BY c.escalated DESC, c.created_at DESC'}
+         LIMIT $${params.length - 1} OFFSET $${params.length}`;
+      let result;
+      try {
+        result = await db.query(select(true), params);
+      } catch (err) {
+        // 42703 = undefined column: the scoring migration has not run here yet.
+        // The inbox must still open, just without the labels.
+        if (err && err.code === '42703') result = await db.query(select(false), params);
+        else throw err;
+      }
       res.json({ data: result.rows, page, limit, total: total.rows[0].n });
     } catch (err) {
       next(err);
