@@ -172,7 +172,7 @@ or through the container `CMD`), not on every deploy.
 ### CI/CD pipeline
 
 1. A push or pull request to `main` starts `.github/workflows/ci.yml`: a PostgreSQL 16 service
-   container, then `npm run migrate && npm test` in `server` (61 tests) and
+   container, then `npm run migrate && npm test` in `server` (69 tests) and
    `npm test && npm run build` in `client` (5 tests).
 2. A merge to `main` is the deploy trigger. Vercel builds and promotes a production deployment
    for both projects automatically, so a green CI run is followed by a live deployment with no

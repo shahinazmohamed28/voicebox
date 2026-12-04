@@ -173,7 +173,7 @@ The system is deployed and running on free-tier infrastructure, with no card on 
   configuration answers 500 with `{"stage":"init","dependency":"env","missingEnv":[…]}`.
 - **CI/CD pipeline (two stages):** every push and pull request to `main` runs
   `.github/workflows/ci.yml` — a PostgreSQL service container, `npm run migrate && npm test`
-  for the API (61 tests) and `npm test && npm run build` for the client (5 tests). Merging to
+  for the API (69 tests) and `npm test && npm run build` for the client (5 tests). Merging to
   `main` is the deploy trigger: Vercel builds and promotes a production deployment for both
   projects automatically, so a green CI run is followed by a live deployment with no manual
   step. A commit whose Git author is not the Vercel account owner is blocked from deploying,
