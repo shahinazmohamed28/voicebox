@@ -45,7 +45,7 @@ the README; the owner keeps the single password used for all five variables.
 | Admin | `admin@example.com` | System Administrator |
 | Dean | `dean@example.com` | Dean of Students |
 | Lecturer | `lecturer1@example.com` … `lecturer7@example.com` | 7 fictional lecturers |
-| TA | `ta1@example.com` … | teaching assistants |
+| TA | `teaching.assistant.1@example.com` … | 19 teaching assistants |
 | Student | `student1@example.com` … `student14@example.com` | university IDs `692400001` … `692400014` |
 
 Running the seed locally without `SEED_PROFILE=hosted` builds the private roster instead, with
@@ -57,8 +57,8 @@ Seeded demo tracking codes: `VB-DEMO1234`, `VB-DEMO2000`, `VB-DEMO3000`, `VB-DEM
 
 - **Frontend:** React 18 + Vite, React Router, Recharts, plain responsive CSS
 - **Backend:** Node.js + Express, `/api/v1` versioning, centralized error handling
-- **Database:** PostgreSQL, SQL migrations + seed script, 12 tables, foreign keys, check constraints and indexes
-- **Auth:** bcrypt password hashing, short-lived JWT access tokens, rotating refresh tokens in HTTP-only cookies, 4 roles with backend-enforced middleware, email verification on self-registration (provider-agnostic, see below)
+- **Database:** PostgreSQL, SQL migrations + seed script, 11 tables, foreign keys, check constraints and indexes
+- **Auth:** bcrypt password hashing, short-lived JWT access tokens, rotating refresh tokens in HTTP-only cookies, 5 roles with backend-enforced middleware, email verification on self-registration (provider-agnostic, see below)
 - **Advanced features:** (1) WebSocket real-time notifications when the dean replies, (2) background job queue with node-cron: weekly keyword-summary computation and email digests, daily stale-complaint escalation, (3) cloud file uploads for complaint evidence via Cloudinary (optional, graceful fallback)
 - **Security:** helmet, strict CORS, parameterized queries everywhere, rate limiting, profanity filter, daily submission caps, no secrets in git
 - **Anonymity by design:** feedback rows carry no student id; a separate `feedback_submissions` table records only *that* a student rated a course (duplicate guard), never *what* they wrote. Complaints are anonymous by default (`is_anonymous`, `reporter_id`, enforced by the `complaints_identity_check` constraint); a named complaint stores the reporter and shows the dean their name, email and 9-digit university ID, permanently, after an explicit warning in the UI. EXIF/GPS metadata is stripped from evidence images, lecturers only see results once a course has at least 5 responses, and anonymous complaints are never linked to an account. Public explainer page at `/how-anonymity-works`.
@@ -119,15 +119,18 @@ flowchart LR
 Prerequisites: Node 20+, PostgreSQL 14+.
 
 ```bash
-# 1. Database
-createdb voicebox
+# 1. Database (run once; skip the CREATE ROLE line if the role already exists)
+psql postgres -c "CREATE ROLE voicebox LOGIN PASSWORD 'voicebox' CREATEDB;"
+createdb -O voicebox voicebox
 
 # 2. Backend
 cd server
-cp .env.example .env       # fill in DATABASE_URL and secrets
+cp .env.example .env       # the defaults work locally: DATABASE_URL, dev JWT secrets, CLIENT_URL
 npm install
 npm run migrate
-npm run seed               # prints demo tracking code
+npm run seed               # prints the demo logins and the demo tracking codes
+node src/backfill-scoring.js             # urgency on the seeded complaints
+node src/backfill-feedback-sentiment.js  # sentiment labels on the seeded comments
 npm run dev                # http://localhost:4000
 
 # 3. Frontend (second terminal)
@@ -139,7 +142,7 @@ npm run dev                # http://localhost:5173
 Run the tests:
 
 ```bash
-cd server && npm test      # 46 API tests (needs TEST_DATABASE_URL or DATABASE_URL)
+cd server && npm test      # 88 API tests (needs TEST_DATABASE_URL or DATABASE_URL)
 cd client && npm test      # component tests
 ```
 
