@@ -100,11 +100,21 @@ function createApp() {
   });
 
   // Interactive API reference, generated from docs/openapi.yaml.
+  // The canonical spec lives in the repository's docs/ folder, but a host that
+  // deploys only the server/ directory (Vercel) never ships that folder, so a
+  // copy is kept at server/docs/openapi.yaml and checked in CI (`npm run sync-openapi`).
+  const specCandidates = [
+    path.join(__dirname, '..', '..', 'docs', 'openapi.yaml'),
+    path.join(__dirname, '..', 'docs', 'openapi.yaml'),
+  ];
   let openapiSpec = null;
   try {
-    openapiSpec = yaml.load(fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'openapi.yaml'), 'utf8'));
+    const specPath = specCandidates.find((candidate) => fs.existsSync(candidate));
+    if (!specPath) throw new Error(`openapi.yaml not found in: ${specCandidates.join(', ')}`);
+    openapiSpec = yaml.load(fs.readFileSync(specPath, 'utf8'));
+    logger.info({ specPath }, 'API docs enabled at /api/docs');
   } catch (err) {
-    logger.warn({ err }, 'docs/openapi.yaml not readable: /api/docs is disabled');
+    logger.warn({ err }, 'openapi.yaml not readable: /api/docs is disabled');
   }
   if (openapiSpec) {
     app.get('/api/docs.json', (req, res) => res.json(openapiSpec));

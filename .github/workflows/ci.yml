@@ -29,6 +29,8 @@ jobs:
           node-version: 20
           cache: npm
           cache-dependency-path: server/package-lock.json
+      - run: diff -u ../docs/openapi.yaml docs/openapi.yaml
+        working-directory: server
       - run: npm ci
         working-directory: server
       - run: npm run migrate && npm test
