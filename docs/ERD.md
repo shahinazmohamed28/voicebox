@@ -1,6 +1,6 @@
 # VoiceBox — Entity Relationship Diagram (M1)
 
-12 tables. The anonymity model is the core design decision: **a `feedback` row never
+11 tables. The anonymity model is the core design decision: **a `feedback` row never
 carries a student reference, and a complaint carries one only when the student
 deliberately files it in their name.**
 
@@ -17,7 +17,8 @@ named complaints from the student's own account. Students carry a 9-digit
 `users.university_id`, unique when set, which the dean sees only on a named complaint.
 
 Migration 003 adds `email_verifications` (token hash, expiry, used_at) for activation
-emails; `schema_migrations` is the runner's bookkeeping table.
+emails; `schema_migrations` is the runner's bookkeeping table. The diagram below draws the
+ten tables that carry relationships.
 
 ```mermaid
 erDiagram
@@ -39,7 +40,7 @@ erDiagram
         text name
         text email UK
         text password_hash
-        text role "student | lecturer | dean | admin"
+        text role "student | lecturer | ta | dean | admin"
         text university_id "9 digits, UNIQUE when set (partial index)"
         timestamptz created_at
     }
