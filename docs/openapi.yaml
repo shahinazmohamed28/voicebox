@@ -224,8 +224,8 @@ paths:
       parameters:
         - { name: status, in: query, schema: { type: string, enum: [new, under_review, resolved] } }
         - { name: category, in: query, schema: { type: string } }
-        - { name: urgency, in: query, schema: { type: string, enum: [low, medium, high] }, description: from the text-only urgency model
-        - { name: sentiment, in: query, schema: { type: string, enum: [negative, positive, unknown] }, description: from the text-only sentiment model
+        - { name: urgency, in: query, schema: { type: string, enum: [low, medium, high] }, description: from the text-only urgency model }
+        - { name: sentiment, in: query, schema: { type: string, enum: [negative, positive, unknown] }, description: from the text-only sentiment model }
         - { name: sort, in: query, schema: { type: string, enum: [urgency, recent], default: urgency } }
         - { name: page, in: query, schema: { type: integer, default: 1 } }
         - { name: limit, in: query, schema: { type: integer, default: 10, maximum: 50 } }
