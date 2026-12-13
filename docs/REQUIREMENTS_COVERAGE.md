@@ -1,7 +1,7 @@
 # VoiceBox — requirements coverage against the course specification
 
-Audited against the requirements PDF (Web Engineering & Architecture, Level 3) and the code in
-`feature/staff-seed` (commit e4deb86). Status: **done** = implemented and working, **partial** = exists
+Audited against the requirements PDF (Web Engineering & Architecture, Level 3) and the code on
+`main` (commit 1cae78a). Status: **done** = implemented and working, **partial** = exists
 but incomplete for the wording of the requirement, **missing** = not built.
 
 ## 2.1 Frontend engineering
@@ -21,7 +21,7 @@ but incomplete for the wording of the requirement, **missing** = not built.
 
 | Requirement | Status | Where it lives | Note |
 |---|---|---|---|
-| REST API, correct status codes, versioning `/api/v1` | done | `server/src/app.js`, all routes under `/api/v1/*` | |
+| REST API, correct status codes, versioning `/api/v1` | done | `server/src/create-app.js`, all routes under `/api/v1/*` | 29 endpoints in 8 route files |
 | Centralised error handling | done | `server/src/middleware/errors.js` | Single error envelope `{error:{code,message}}` |
 | Salted password hashing | done | bcrypt, `BCRYPT_ROUNDS=12` | |
 | JWT + refresh token rotation | done | `server/src/routes/auth.js`, `middleware/auth.js` | Refresh token is an http-only cookie, hashed in `refresh_tokens`, old token revoked with `replaced_by` |
@@ -39,12 +39,12 @@ Advanced workflows actually built:
 
 | Requirement | Status | Where it lives | Note |
 |---|---|---|---|
-| 6–8 interrelated entities, one-to-many and many-to-many | done | `server/migrations/*.sql` | 12 tables; `course_lecturers` is the many-to-many between courses and staff |
+| 6–8 interrelated entities, one-to-many and many-to-many | done | `server/migrations/*.sql` | 11 tables; `course_lecturers` is the many-to-many between courses and staff |
 | Foreign keys | done | every table | `ON DELETE CASCADE` / `SET NULL` chosen per relation |
 | Schema validation | done | `express-validator` on all write routes, plus DB CHECK constraints (role, status, 1–5 stars) | |
-| Migrations | done | 4 numbered SQL files + `npm run migrate` | |
+| Migrations | done | 7 numbered SQL files + `npm run migrate` (hand-rolled runner, no ORM) | |
 | Seed scripts for realistic demo data | done | `server/src/seed.js`, `npm run seed` / `npm run seed:reset` | 42 accounts, 6 courses, 19 TAs, ~98 ratings, 15 complaints |
-| Strategic indexing | done | 10 indexes on hot columns (feedback lecturer+course, complaints status, unread notifications, etc.) | |
+| Strategic indexing | done | 13 indexes on hot columns (feedback lecturer+course, complaints status, unread notifications, etc.) | |
 
 ## 2.4 Security, testing, code quality
 
@@ -52,38 +52,38 @@ Advanced workflows actually built:
 |---|---|---|---|
 | SQL injection prevention | done | parameterised queries only (`pg` with `$1..$n`), no string-built SQL | |
 | XSS sanitisation | done | `server/src/utils/sanitize.js` strips markup, control chars, bidi overrides on every free-text field | React escapes on render as the second layer |
-| Strict CORS | done | `app.js`, single allowed origin from `CLIENT_URL` | |
-| No secrets in Git | done | `.env.example` only, `.gitignore` covers `.env`, Render generates JWT secrets | |
+| Strict CORS | done | `server/src/create-app.js`, single allowed origin from `CLIENT_URL` | |
+| No secrets in Git | done | `.env.example` only, `.gitignore` covers `.env`, deployment secrets live in the host's environment settings | |
 | Rate limiting | done | global 600/15min on `/api`, stricter limiter on auth and on tracking-code lookups | |
-| 15+ automated tests | done | 52 backend (jest+supertest) + 5 client (vitest) = 57 | Backend covers auth, RBAC, anonymity, feedback rules, complaints, TA scoping |
+| 15+ automated tests | done | 88 backend (jest+supertest) + 13 client (vitest) = 101 | Backend covers auth, RBAC, anonymity, feedback rules, complaints, TA scoping |
 | GitHub with feature branches and PRs | partial | branches + PR #3 (merged) | The rubric also asks for *balanced contributions across all team members*; today the repo is single-author, so this is a real risk if the team has 2–4 members |
 
 ## 2.5 Cloud deployment and DevOps
 
 | Requirement | Status | Where it lives | Note |
 |---|---|---|---|
-| Live HTTPS frontend + backend + managed DB | **missing** | `render.yaml`, `client/vercel.json` are ready | Needs her Neon / Render / Vercel accounts. Spec: automatic zero for this criterion and −25% on functional testing if it only runs on localhost |
-| Automated CI/CD on push to main | partial | `.github/workflows/ci.yml` runs migrations + tests + client build on push/PR to main | Deploy itself relies on Render/Vercel git integration (auto-deploy on push), not an explicit deploy job in the workflow |
-| Health-check endpoint | done | `GET /api/health` in `app.js` (checks the DB, returns 503 if down) | Render health check already points at it |
-| README with live URLs, architecture diagram, test credentials | partial | `README.md` | Diagram and credentials are there; the Live URLs table still says "add after deployment" |
+| Live HTTPS frontend + backend + managed DB | done | Vercel (frontend and API) + Neon PostgreSQL | https://voiceboxapp-shahinaz-mohamed.vercel.app, API https://voicebox-api-puce.vercel.app, database reachable through `/api/health` |
+| Automated CI/CD on push to main | done | `.github/workflows/ci.yml` runs migrations + tests + client build on push/PR to main; Vercel builds and promotes both projects on merge | A green CI run is followed by a live deployment with no manual step |
+| Health-check endpoint | done | `GET /api/health` in `create-app.js` (checks the DB, returns 503 if down) | Live at https://voicebox-api-puce.vercel.app/api/health |
+| README with live URLs, architecture diagram, test credentials | done | `README.md` | Live URLs, architecture flowchart and the hosted/local credentials are all there |
 
 ## 3. Milestone deliverables
 
 | Milestone | Status | Where |
 |---|---|---|
 | M1: SRS, ERD, OpenAPI spec, wireframes | done | `docs/SRS.md`, `docs/ERD.md`, `docs/openapi.yaml` (+ live Swagger UI at `/api/docs`), `docs/WIREFRAMES.md` |
-| M2: repo, migrations, seeders, RBAC endpoints, core routes, staging backend deploy | partial | all present except the staging deployment |
-| M3: full frontend + advanced workflows + preliminary deploy | partial | all present except the preliminary deployment |
-| M4: hardened HTTPS deploy, test suite, final report, 20-minute defence | partial | test suite done; deployment missing; report PDF is stale (see below); the walkthrough video is 1 min 39 s, not a 20-minute defence |
+| M2: repo, migrations, seeders, RBAC endpoints, core routes, staging backend deploy | partial | everything present; there is no separate staging environment, the live deployment doubles as the demo target |
+| M3: full frontend + advanced workflows + preliminary deploy | done | deployed at https://voiceboxapp-shahinaz-mohamed.vercel.app |
+| M4: hardened HTTPS deploy, test suite, final report, 20-minute defence | partial | HTTPS deploy and the 101-test suite are done; the report PDF is stale (see below); the walkthrough video is 1 min 39 s, not a 20-minute defence |
 
 ## 5. Submission package
 
 | Item | Status | Note |
 |---|---|---|
-| Git repository link, instructor added as collaborator | partial | repo exists (private); instructor not added yet; the latest branch `feature/staff-seed` is still unpushed |
-| Live production HTTPS URL | **missing** | nothing deployed |
-| Demo credentials for Admin, Staff, User | done locally | in `README.md`; the hosted build must use a separate seed with fictional staff and non-documented passwords |
-| Final PDF architectural report | partial | `docs/VoiceBox-Technical-Report.pdf` exists but is out of date: it still says "Capstone", says four roles (now five, with the TA role), and is only 2 pages |
+| Git repository link, instructor added as collaborator | partial | repo exists (private); only `main` is pushed, the feature branches exist locally; whether the instructor has been added as a collaborator is not recorded here |
+| Live production HTTPS URL | done | https://voiceboxapp-shahinaz-mohamed.vercel.app (API: https://voicebox-api-puce.vercel.app) |
+| Demo credentials for Admin, Staff, User | done | local defaults in `README.md`; the hosted demo uses fictional `@example.com` accounts with one password that is deliberately kept out of the repo |
+| Final PDF architectural report | partial | `docs/VoiceBox-Technical-Report.pdf` exists but is out of date: it still says "Capstone", describes four roles (now five, with the TA role), and is 2 pages |
 
 ## What the walkthrough video did not show
 
