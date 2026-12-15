@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend,
 } from 'recharts';
 import { api } from '../api';
 import { useI18n } from '../i18n';
+import { useToast } from '../components/Toast';
 import Stars from '../components/Stars';
 import { SkeletonPage, SkeletonRows } from '../components/Skeleton';
 import { TIP_STYLE, TIP_LABEL_STYLE, TIP_ITEM_STYLE, CURSOR_STYLE, AXIS_TICK, GRID_STROKE, barGradient } from '../components/chartTheme';
@@ -15,6 +16,153 @@ const ISSUE_KEYS = {
   organization: 'Organization',
   grading: 'Grading',
 };
+
+/**
+ * Complaints a student addressed to this member of staff instead of the dean.
+ * Only complaints where the student picked this doctor appear here; the dean's
+ * inbox and every other doctor's inbox are out of reach, and the reply lands on
+ * the student's tracking page exactly like a dean's reply does.
+ */
+function ComplaintsToMe() {
+  const { t, categoryLabel, statusLabel } = useI18n();
+  const toast = useToast();
+  const [inbox, setInbox] = useState({ data: [], total: 0, limit: 8 });
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [reply, setReply] = useState({ message: '', newStatus: 'under_review' });
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    const params = new URLSearchParams({ page, limit: 8 });
+    if (status) params.set('status', status);
+    api(`/staff/complaints?${params}`).then(setInbox).catch(() => {});
+  }, [page, status]);
+  useEffect(load, [load]);
+
+  const send = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api(`/staff/complaints/${selected.id}/respond`, { method: 'POST', body: reply });
+      setSelected(null);
+      setReply({ message: '', newStatus: 'under_review' });
+      load();
+      toast.push(t('Reply sent — the student sees it on the tracking page'));
+    } catch (err) {
+      toast.push(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pages = Math.max(1, Math.ceil(inbox.total / inbox.limit));
+
+  return (
+    <div className="card" style={{ marginTop: 18 }}>
+      <h3>{t('Complaints sent to me')}</h3>
+      <p className="hint">{t('A student can send a complaint to you instead of the dean. Only you see the ones addressed to you.')}</p>
+      <div className="filters">
+        <label>{t('Status')}
+          <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }}>
+            <option value="">{t('All')}</option>
+            <option value="new">{t('New')}</option>
+            <option value="under_review">{t('Under review')}</option>
+            <option value="resolved">{t('Resolved')}</option>
+          </select>
+        </label>
+      </div>
+      {inbox.data.length === 0 && <div className="empty">{t('No complaints addressed to you.')}</div>}
+      <div className="table-wrap">
+        <table className="data">
+          <thead><tr><th>{t('Subject')}</th><th>{t('Filed by')}</th><th>{t('Category')}</th><th>{t('Status')}</th><th>{t('Filed')}</th><th></th></tr></thead>
+          <tbody>
+            {inbox.data.map((c) => (
+              <tr key={c.id}>
+                <td><strong>{c.subject}</strong></td>
+                <td>
+                  {c.is_anonymous
+                    ? <span className="badge">{t('Anonymous 🔒')}</span>
+                    : <span className="badge ok">{c.reporter_name || t('Named')}</span>}
+                </td>
+                <td>{categoryLabel(c.category)}</td>
+                <td><span className={`badge ${c.status}`}>{statusLabel(c.status)}</span></td>
+                <td>{new Date(c.created_at).toLocaleDateString()}</td>
+                <td>
+                  <button
+                    className="btn btn-ghost"
+                    onClick={() => {
+                      setSelected(c);
+                      setReply({ message: '', newStatus: c.status === 'new' ? 'under_review' : c.status });
+                    }}
+                  >
+                    {t('Open')}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {pages > 1 && (
+        <div className="pager">
+          <button className="btn btn-ghost" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>← {t('Prev')}</button>
+          <span>{t('Page {page} of {pages}', { page, pages })}</span>
+          <button className="btn btn-ghost" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>{t('Next')} →</button>
+        </div>
+      )}
+
+      {selected && (
+        <div className="card" style={{ marginTop: 14, borderColor: 'var(--brand)', boxShadow: 'var(--ring)' }}>
+          <h3>{selected.subject}</h3>
+          {selected.is_anonymous ? (
+            <p className="hint">{t('Anonymous 🔒 — no identity is stored for this complaint.')}</p>
+          ) : (
+            <div className="card" style={{ background: 'var(--surface-2, #f8f9fc)', margin: '0 0 12px' }}>
+              <p style={{ margin: 0 }}>
+                <b>{selected.reporter_name}</b> · {selected.reporter_email}
+                {selected.reporter_university_id ? ` · ${t('University ID')}: ${selected.reporter_university_id}` : ''}
+              </p>
+              <p className="hint" style={{ margin: '4px 0 0' }}>{t('This student chose to file in their name.')}</p>
+            </div>
+          )}
+          <p>{selected.body}</p>
+          {selected.attachment_url && (
+            <p><a href={selected.attachment_url} target="_blank" rel="noreferrer">{t('View attached evidence ↗')}</a></p>
+          )}
+          {selected.responses && selected.responses.length > 0 && (
+            <>
+              <h3>{t('Replies so far')}</h3>
+              {selected.responses.map((r) => (
+                <div className="comment" key={r.id}>
+                  {r.message}
+                  <div className="meta">{statusLabel(r.new_status)} · {new Date(r.created_at).toLocaleString()}</div>
+                </div>
+              ))}
+            </>
+          )}
+          <form onSubmit={send}>
+            <label className="field">
+              <span>{t('Your reply (the student reads it via the tracking code)')}</span>
+              <textarea value={reply.message} onChange={(e) => setReply((r) => ({ ...r, message: e.target.value }))} required />
+            </label>
+            <label className="field">
+              <span>{t('Set status')}</span>
+              <select value={reply.newStatus} onChange={(e) => setReply((r) => ({ ...r, newStatus: e.target.value }))}>
+                <option value="under_review">{t('Under review')}</option>
+                <option value="resolved">{t('Resolved')}</option>
+              </select>
+            </label>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button className="btn btn-primary" disabled={busy}>{busy ? t('Sending…') : t('Send reply & notify student')}</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setSelected(null)}>{t('Close')}</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** True on phone widths, where five category labels need to be angled to stay readable. */
 function useNarrow(max = 640) {
@@ -97,6 +245,7 @@ export default function LecturerDashboard() {
       <h1 className="page-title">{t('My feedback dashboard')}</h1>
       <p className="page-sub">{t('Anonymous ratings from your students. You can never see who wrote what — that is the point.')}</p>
       {error && <div className="form-error">{error}</div>}
+      <ComplaintsToMe />
       {!stats ? (
         <SkeletonPage />
       ) : stats.locked ? (

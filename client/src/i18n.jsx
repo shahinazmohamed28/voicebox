@@ -358,6 +358,31 @@ const AR = {
   'Page not found': 'الصفحة غير موجودة',
   'The page you are looking for does not exist or was moved.': 'الصفحة التي تبحث عنها غير موجودة أو نُقلت.',
   'Go to the homepage': 'اذهب للصفحة الرئيسية',
+
+  // ---- complaint routing: dean or doctor ----
+  'Who should receive it?': 'مين يستلم الشكوى؟',
+  'The dean 🎓': 'العميد 🎓',
+  'A doctor 👨‍🏫': 'دكتور 👨‍🏫',
+  'Choose the doctor': 'اختاري الدكتور',
+  'Pick the related course below first, then choose the doctor it goes to.':
+    'اختاري المادة تحت الأول، وبعدين حددي الدكتور اللي الشكوى هتروح له.',
+  'The dean reads it in the complaints inbox.': 'العميد بيقراها في صندوق الشكاوى.',
+  'Only that doctor sees it, in their own dashboard. The dean does not.':
+    'الدكتور بس هو اللي يشوفها في لوحته، والعميد مش هيشوفها.',
+  'Choose the doctor this complaint is for': 'اختاري الدكتور اللي الشكوى ليه',
+  'Send to the doctor': 'إرسال للدكتور',
+  'Complaints go to the dean, or to the doctor you choose. Save the tracking code — it is the only way to follow the case.':
+    'الشكوى تروح للعميد أو للدكتور اللي تختاريه. احفظي كود المتابعة — هو الطريقة الوحيدة لمتابعة الحالة.',
+  'Sent to': 'أُرسلت إلى',
+  'the doctor you chose': 'الدكتور اللي اخترتيه',
+  'Sent to the dean': 'أُرسلت إلى العميد',
+  'Replies': 'الردود',
+  'Complaints sent to me': 'شكاوى اتبعتت لي',
+  'A student can send a complaint to you instead of the dean. Only you see the ones addressed to you.':
+    'الطالب يقدر يبعت الشكوى لك بدل العميد، وإنت بس اللي تشوف الشكاوى الموجهة لك.',
+  'No complaints addressed to you.': 'لا توجد شكاوى موجهة إليك.',
+  'Replies so far': 'الردود حتى الآن',
+  'Reply sent — the student sees it on the tracking page': 'تم إرسال الرد — الطالب يشوفه في صفحة المتابعة',
 };
 
 const I18nContext = createContext({

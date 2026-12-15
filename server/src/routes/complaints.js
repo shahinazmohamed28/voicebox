@@ -68,11 +68,41 @@ router.post(
     body('courseId').optional({ nullable: true }).isInt(),
     body('lecturerId').optional({ nullable: true }).isInt(),
     body('anonymous').optional().isBoolean().toBoolean(),
+    // Who receives the complaint: the dean (the default) or one member of staff.
+    body('recipient').optional().isIn(['dean', 'lecturer']),
+    body('recipientId').optional({ nullable: true }).isInt(),
   ],
   validate,
   async (req, res, next) => {
     try {
       const { category, courseId, lecturerId } = req.body;
+
+      // Recipient: the dean's inbox, or one doctor's dashboard. A doctor must be
+      // a member of staff (lecturer or TA), and when the complaint names a course
+      // they must actually be assigned to it - the API never trusts the form.
+      const recipient = { type: req.body.recipient === 'lecturer' ? 'lecturer' : 'dean', id: null };
+      if (recipient.type === 'lecturer') {
+        const id = Number(req.body.recipientId);
+        if (!Number.isInteger(id) || id <= 0) {
+          throw new ApiError(422, 'VALIDATION_FAILED', 'Choose the doctor this complaint is for');
+        }
+        const staff = await db.query("SELECT id FROM users WHERE id = $1 AND role IN ('lecturer','ta')", [id]);
+        if (staff.rowCount === 0) {
+          throw new ApiError(422, 'INVALID_RECIPIENT', 'That account cannot receive complaints');
+        }
+        if (courseId) {
+          const assigned = await db.query(
+            'SELECT 1 FROM course_lecturers WHERE course_id = $1 AND lecturer_id = $2',
+            [courseId, id]
+          );
+          if (assigned.rowCount === 0) {
+            throw new ApiError(422, 'INVALID_RECIPIENT', 'That doctor is not assigned to the chosen course');
+          }
+        }
+        recipient.id = id;
+      }
+      // A complaint sent to a doctor is about that doctor unless the student says otherwise.
+      const aboutId = recipient.type === 'lecturer' && !lecturerId ? recipient.id : lecturerId || null;
       // Default is anonymous: a client that forgets the flag cannot leak an identity.
       const anonymous = req.body.anonymous !== false;
       // Stored as plain text: markup and control characters never reach the database.
@@ -104,35 +134,52 @@ router.post(
       // no identifier is read, and the result is stored on the complaint row.
       const scoring = scoreComplaint({ subject, body: text });
       const code = generateTrackingCode();
-      const values = [
-        hashTrackingCode(code), category, subject, text, courseId || null, lecturerId || null, attachmentUrl,
-        anonymous, anonymous ? null : req.user.id,
-        scoring.sentiment, scoring.sentimentScore, scoring.urgency, scoring.urgencyScore,
+      const baseCols = ['tracking_code_hash', 'category', 'subject', 'body', 'course_id', 'lecturer_id',
+        'attachment_url', 'is_anonymous', 'reporter_id'];
+      const baseValues = [hashTrackingCode(code), category, subject, text, courseId || null, aboutId, attachmentUrl,
+        anonymous, anonymous ? null : req.user.id];
+      const scoredCols = ['sentiment', 'sentiment_score', 'urgency', 'urgency_score'];
+      const scoredValues = [scoring.sentiment, scoring.sentimentScore, scoring.urgency, scoring.urgencyScore];
+      const recipientCols = ['recipient_type', 'recipient_id'];
+      const recipientValues = [recipient.type, recipient.id];
+
+      // 42703 = undefined column: a database that has not run migration 006
+      // (scoring) or 008 (recipient) yet. Filing a complaint must not fail
+      // because of that, so the insert falls back to the narrower shapes.
+      const variants = [
+        { cols: [...baseCols, ...scoredCols, ...recipientCols], values: [...baseValues, ...scoredValues, ...recipientValues], scored: true },
+        { cols: [...baseCols, ...recipientCols], values: [...baseValues, ...recipientValues], scored: false },
+        { cols: [...baseCols, ...scoredCols], values: [...baseValues, ...scoredValues], scored: true },
+        { cols: baseCols, values: baseValues, scored: false },
       ];
       let created;
-      try {
-        created = await db.query(
-          `INSERT INTO complaints (tracking_code_hash, category, subject, body, course_id, lecturer_id,
-                                   attachment_url, is_anonymous, reporter_id,
-                                   sentiment, sentiment_score, urgency, urgency_score, scored_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now()) RETURNING id`,
-          values
-        );
-      } catch (err) {
-        // 42703 = undefined column: the scoring migration has not run on this
-        // database yet. Filing a complaint must not fail because of that.
-        if (err && err.code === '42703') {
+      let lastErr;
+      for (const variant of variants) {
+        const cols = [...variant.cols];
+        const placeholders = variant.values.map((_, i) => `$${i + 1}`);
+        if (variant.scored) {
+          cols.push('scored_at');
+          placeholders.push('now()');
+        }
+        try {
           created = await db.query(
-            `INSERT INTO complaints (tracking_code_hash, category, subject, body, course_id, lecturer_id,
-                                     attachment_url, is_anonymous, reporter_id)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-            values.slice(0, 9)
+            `INSERT INTO complaints (${cols.join(', ')}) VALUES (${placeholders.join(',')}) RETURNING id`,
+            variant.values
           );
-        } else {
-          throw err;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (!err || err.code !== '42703') throw err;
         }
       }
-      res.status(201).json({ id: created.rows[0].id, trackingCode: code, anonymous, warnings });
+      if (!created) throw lastErr;
+      res.status(201).json({
+        id: created.rows[0].id,
+        trackingCode: code,
+        anonymous,
+        recipient: { type: recipient.type, id: recipient.id },
+        warnings,
+      });
     } catch (err) {
       next(err);
     }
@@ -145,11 +192,28 @@ router.post(
  */
 router.get('/track/:code', trackLimiter, async (req, res, next) => {
   try {
-    const result = await db.query(
-      `SELECT c.id, c.category, c.subject, c.status, c.created_at, c.updated_at
-       FROM complaints c WHERE c.tracking_code_hash = $1`,
-      [hashTrackingCode(req.params.code)]
-    );
+    // The recipient is shown so the student knows where their complaint went.
+    // It is a member of staff, never a student, so it says nothing about them.
+    const codeHash = hashTrackingCode(req.params.code);
+    let result;
+    try {
+      result = await db.query(
+        `SELECT c.id, c.category, c.subject, c.status, c.created_at, c.updated_at,
+                c.recipient_type, u.name AS recipient_name
+         FROM complaints c
+         LEFT JOIN users u ON u.id = c.recipient_id
+         WHERE c.tracking_code_hash = $1`,
+        [codeHash]
+      );
+    } catch (err) {
+      // 42703 = undefined column: migration 008 has not run on this database yet.
+      if (!err || err.code !== '42703') throw err;
+      result = await db.query(
+        `SELECT c.id, c.category, c.subject, c.status, c.created_at, c.updated_at
+         FROM complaints c WHERE c.tracking_code_hash = $1`,
+        [codeHash]
+      );
+    }
     const complaint = result.rows[0];
     if (!complaint) throw new ApiError(404, 'NOT_FOUND', 'No complaint with this tracking code');
     const responses = await db.query(

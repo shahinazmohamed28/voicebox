@@ -121,7 +121,10 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -.02em; }
   display: grid; place-items: center; box-shadow: 0 0 0 2px #fff;
 }
 .notif-panel {
-  position: absolute; right: 20px; top: 62px; width: 340px; max-height: 400px; overflow: auto;
+  /* fixed, not absolute: the navbar is sticky, so a panel positioned against the
+     document opened off-screen above the viewport as soon as the page was
+     scrolled - the bell looked dead. Fixed keeps it under the navbar always. */
+  position: fixed; right: 20px; top: 62px; width: 340px; max-height: 400px; overflow: auto;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: var(--shadow-lg); padding: 10px; z-index: 40;
   animation: fade-up .2s ease both;
@@ -462,7 +465,7 @@ div.empty::before { content: "✦"; display: block; font-size: 26px; color: var(
   .hero h1 { font-size: 27px; }
   .hero p { font-size: 15.5px; }
   .hero .hero-stats { gap: 22px; }
-  .notif-panel { right: 8px; left: 8px; width: auto; }
+  .notif-panel { right: 8px; left: 8px; width: auto; top: 104px; max-height: 60vh; }
   .auth-form { padding: 30px 22px; }
   .cta-banner { padding: 34px 22px; }
 }
