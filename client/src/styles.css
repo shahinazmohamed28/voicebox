@@ -584,3 +584,21 @@ div.empty::before { content: "✦"; display: block; font-size: 26px; color: var(
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
+
+
+
+/* Keep the complaint evidence input available to the form while rendering an app-localized control. */
+.page input[type="file"][accept="image/png,image/jpeg,image/webp,application/pdf"] {
+  display: none;
+}
+
+.evidence-file-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.evidence-file-name {
+  overflow-wrap: anywhere;
+}
