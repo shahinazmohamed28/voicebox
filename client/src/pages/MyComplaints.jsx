@@ -147,11 +147,7 @@ export default function MyComplaints() {
                 <span className="hint">{t('Pick the related course below first, then choose the doctor it goes to.')}</span>
               )
             )}
-            <span className="hint">
-              {recipient === 'dean'
-                ? t('The dean reads it in the complaints inbox.')
-                : t('Only that doctor sees it, in their own dashboard. The dean does not.')}
-            </span>
+           
           </label>
           <label className="field">
             <span>{t('Who sees your name?')}</span>
@@ -173,13 +169,7 @@ export default function MyComplaints() {
                 {t('In my name 🙋')}
               </button>
             </div>
-            <span className="hint">
-              {anonymous
-                ? t('Nothing ties this complaint to you. Keep the tracking code to follow it.')
-                : recipient === 'lecturer'
-                  ? t('The doctor this complaint is sent to will see your name, email and university ID. The dean will not.')
-                  : t('The dean will see your name, email and university ID. The doctor this complaint is about never does.')}
-            </span>
+           
           </label>
           <label className="field">
             <span>{t('What happened?')}</span>
