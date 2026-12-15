@@ -184,6 +184,18 @@ const AR = {
     'اخترتي تقديمها باسمك، فالعميد يقدر يتواصل معاك.',
   'Your name, email and university ID will be shown to the dean and cannot be taken back. Send it in your name?':
     'اسمك وإيميلك ورقمك الجامعي هيتعرضوا للعميد ومش هينفع ترجعي في القرار. أرسلها باسمك؟',
+  'The doctor this complaint is sent to will see your name, email and university ID. The dean will not.':
+    'الدكتور اللي الشكوى هتروح له هو اللي هيشوف اسمك وإيميلك ورقمك الجامعي. العميد مش هيشوفها.',
+  'The dean will see your name, email and university ID. The doctor this complaint is about never does.':
+    'العميد هيشوف اسمك وإيميلك ورقمك الجامعي. الدكتور اللي الشكوى عنه مش هيشوف حاجة أبدًا.',
+  'Do not write your name — the doctor never sees who filed it.':
+    'لا تكتبي اسمك — الدكتور مش هيشوف مين قدّمها.',
+  'You chose to file this in your name, so the doctor can follow up with you.':
+    'اخترتي تقديمها باسمك، فالدكتور يقدر يتواصل معاك.',
+  'Your name, email and university ID will be shown to the doctor this complaint is sent to and cannot be taken back. Send it in your name?':
+    'اسمك وإيميلك ورقمك الجامعي هيتعرضوا للدكتور اللي الشكوى هتروح له ومش هينفع ترجعي في القرار. أرسلها باسمك؟',
+  "It is shown once and stored only as a hash. Use it on the tracking page to read the doctor's replies.":
+    'يُعرض مرة واحدة ويُحفظ كتجزئة فقط. استخدمه في صفحة المتابعة لقراءة ردود الدكتور.',
   'Copy the code': 'انسخي الكود',
   'Anonymous complaints are not listed here — only the code links them to anyone.':
     'الشكاوى المجهولة مش بتظهر هنا — الكود بس هو اللي يربطها بحد.',
@@ -463,4 +475,4 @@ export function I18nProvider({ children }) {
 
 export function useI18n() {
   return useContext(I18nContext);
-}
+  }
