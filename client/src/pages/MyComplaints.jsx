@@ -12,8 +12,10 @@ export default function MyComplaints() {
   const toast = useToast();
   const [courses, setCourses] = useState([]);
   const [list, setList] = useState([]);
-  const [form, setForm] = useState({ category: 'grading_unfairness', subject: '', body: '', courseId: '', lecturerId: '' });
+  const [form, setForm] = useState({ category: 'grading_unfairness', subject: '', body: '', courseId: '', lecturerId: '', recipientId: '' });
   const [anonymous, setAnonymous] = useState(true);
+  // Who receives the complaint: the dean's inbox or one doctor's dashboard.
+  const [recipient, setRecipient] = useState('dean');
   const [file, setFile] = useState(null);
   const [error, setError] = useState('');
   const [code, setCode] = useState('');
@@ -33,19 +35,26 @@ export default function MyComplaints() {
     setError('');
     if (form.subject.trim().length < 4) return setError(t('Subject is too short'));
     if (form.body.trim().length < 10) return setError(t('Please describe the issue in at least 10 characters'));
+    if (recipient === 'lecturer' && !form.recipientId) return setError(t('Choose the doctor this complaint is for'));
     if (!anonymous && !window.confirm(t('Your name, email and university ID will be shown to the dean and cannot be taken back. Send it in your name?'))) {
       return undefined;
     }
     setBusy(true);
     try {
       const data = new FormData();
-      Object.entries(form).forEach(([k, v]) => v && data.append(k, v));
+      // A complaint sent to a doctor is about that doctor unless the student picked another one.
+      const payload = recipient === 'lecturer'
+        ? { ...form, lecturerId: form.lecturerId || form.recipientId }
+        : form;
+      Object.entries(payload).forEach(([k, v]) => v && data.append(k, v));
+      data.append('recipient', recipient);
       data.append('anonymous', String(anonymous));
       if (file) data.append('evidence', file);
       const res = await api('/complaints', { method: 'POST', formData: data });
       setCode(res.trackingCode);
       setAnonymous(true);
-      setForm({ category: 'grading_unfairness', subject: '', body: '', courseId: '', lecturerId: '' });
+      setForm({ category: 'grading_unfairness', subject: '', body: '', courseId: '', lecturerId: '', recipientId: '' });
+      setRecipient('dean');
       setFile(null);
       load();
       toast.push(t('✅ Complaint submitted — save this code'));
@@ -63,7 +72,7 @@ export default function MyComplaints() {
   return (
     <div className="page">
       <h1 className="page-title">{t('My complaints')}</h1>
-      <p className="page-sub">{t('Complaints go to the dean only. Save the tracking code — it is the only way to follow the case.')}</p>
+      <p className="page-sub">{t('Complaints go to the dean, or to the doctor you choose. Save the tracking code — it is the only way to follow the case.')}</p>
 
       {code && (
         <div className="card" style={{ marginBottom: 22, borderColor: 'var(--ok)' }}>
@@ -96,6 +105,42 @@ export default function MyComplaints() {
           <label className="field">
             <span>{t('Subject')}</span>
             <input type="text" value={form.subject} onChange={set('subject')} maxLength={140} required />
+          </label>
+          <label className="field">
+            <span>{t('Who should receive it?')}</span>
+            <div className="segmented" role="group" aria-label={t('Who should receive it?')}>
+              <button
+                type="button"
+                className={recipient === 'dean' ? 'active' : ''}
+                aria-pressed={recipient === 'dean'}
+                onClick={() => { setRecipient('dean'); setForm((f) => ({ ...f, recipientId: '' })); }}
+              >
+                {t('The dean 🎓')}
+              </button>
+              <button
+                type="button"
+                className={recipient === 'lecturer' ? 'active' : ''}
+                aria-pressed={recipient === 'lecturer'}
+                onClick={() => setRecipient('lecturer')}
+              >
+                {t('A doctor 👨‍🏫')}
+              </button>
+            </div>
+            {recipient === 'lecturer' && (
+              course ? (
+                <select value={form.recipientId} onChange={set('recipientId')} required>
+                  <option value="">{t('Choose the doctor')}</option>
+                  {course.lecturers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                </select>
+              ) : (
+                <span className="hint">{t('Pick the related course below first, then choose the doctor it goes to.')}</span>
+              )
+            )}
+            <span className="hint">
+              {recipient === 'dean'
+                ? t('The dean reads it in the complaints inbox.')
+                : t('Only that doctor sees it, in their own dashboard. The dean does not.')}
+            </span>
           </label>
           <label className="field">
             <span>{t('Who sees your name?')}</span>
@@ -147,19 +192,23 @@ export default function MyComplaints() {
                 {courses.map((c) => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}
               </select>
             </label>
-            <label className="field">
-              <span>{t('Related lecturer (optional)')}</span>
-              <select value={form.lecturerId} onChange={set('lecturerId')} disabled={!course}>
-                <option value="">—</option>
-                {course?.lecturers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-              </select>
-            </label>
+            {recipient === 'dean' && (
+              <label className="field">
+                <span>{t('Related lecturer (optional)')}</span>
+                <select value={form.lecturerId} onChange={set('lecturerId')} disabled={!course}>
+                  <option value="">—</option>
+                  {course?.lecturers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                </select>
+              </label>
+            )}
           </div>
           <label className="field">
             <span>{t('Evidence (optional, image or PDF)')}</span>
             <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => setFile(e.target.files[0] || null)} />
           </label>
-          <button className="btn btn-primary" disabled={busy}>{busy ? t('Submitting…') : t('Submit to the dean')}</button>
+          <button className="btn btn-primary" disabled={busy}>
+            {busy ? t('Submitting…') : recipient === 'lecturer' ? t('Send to the doctor') : t('Submit to the dean')}
+          </button>
         </form>
 
         <div className="card">

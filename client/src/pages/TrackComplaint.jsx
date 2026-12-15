@@ -44,7 +44,12 @@ export default function TrackComplaint() {
             <span className={`badge ${result.complaint.status}`}>{statusLabel(result.complaint.status)}</span>
             <span className="hint" style={{ marginInlineStart: 10 }}>{t('Filed')} {new Date(result.complaint.created_at).toLocaleString()}</span>
           </p>
-          <h3>{t('Dean replies')}</h3>
+          <p className="hint">
+            {result.complaint.recipient_type === 'lecturer'
+              ? `${t('Sent to')} ${result.complaint.recipient_name || t('the doctor you chose')}`
+              : t('Sent to the dean')}
+          </p>
+          <h3>{t('Replies')}</h3>
           {result.responses.length === 0 && <div className="empty">{t('No replies yet — check back later.')}</div>}
           {result.responses.map((r, i) => (
             <div className="comment" key={i}>

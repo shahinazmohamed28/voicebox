@@ -126,6 +126,7 @@ function createApp() {
   app.use('/api/v1/feedback', require('./routes/feedback'));
   app.use('/api/v1/complaints', require('./routes/complaints'));
   app.use('/api/v1/dean', require('./routes/dean'));
+  app.use('/api/v1/staff', require('./routes/staff'));
   app.use('/api/v1/admin', require('./routes/admin'));
   app.use('/api/v1/notifications', require('./routes/notifications'));
   app.use('/api/v1/internal', require('./routes/internal'));
