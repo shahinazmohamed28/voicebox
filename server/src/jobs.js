@@ -71,8 +71,12 @@ async function sendWeeklyDigests() {
 /** Daily: escalate complaints pending longer than the configured window. */
 async function escalateStaleComplaints() {
   const result = await db.query(
+    // Only complaints addressed to the dean escalate: the dean cannot see a
+    // complaint that was sent to a doctor, so flagging it would announce work
+    // they can never open. Doctor complaints stay with that doctor.
     `UPDATE complaints SET escalated = true, updated_at = now()
      WHERE status = 'new' AND created_at < now() - interval '1 day' * $1 AND escalated = false
+       AND recipient_type = 'dean'
      RETURNING id`,
     [config.staleComplaintDays]
   );
