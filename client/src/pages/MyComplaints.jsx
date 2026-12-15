@@ -205,6 +205,36 @@ export default function MyComplaints() {
           <label className="field">
             <span>{t('Evidence (optional, image or PDF)')}</span>
             <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => setFile(e.target.files[0] || null)} />
+            <div className="evidence-file-picker">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={(event) => {
+                  const input = event.currentTarget.closest('label').querySelector('input[type="file"]');
+                  if (!input) return;
+                  input.value = '';
+                  input.click();
+                }}
+              >
+                {t('Choose file')}
+              </button>
+              <span className="hint evidence-file-name" dir="auto">
+                {file ? file.name : t('No file selected')}
+              </span>
+              {file && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={(event) => {
+                    const input = event.currentTarget.closest('label').querySelector('input[type="file"]');
+                    if (input) input.value = '';
+                    setFile(null);
+                  }}
+                >
+                  {t('Remove file')}
+                </button>
+              )}
+            </div>
           </label>
           <button className="btn btn-primary" disabled={busy}>
             {busy ? t('Submitting…') : recipient === 'lecturer' ? t('Send to the doctor') : t('Submit to the dean')}
