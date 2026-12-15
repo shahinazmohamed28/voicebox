@@ -383,6 +383,9 @@ const AR = {
   'No complaints addressed to you.': 'لا توجد شكاوى موجهة إليك.',
   'Replies so far': 'الردود حتى الآن',
   'Reply sent — the student sees it on the tracking page': 'تم إرسال الرد — الطالب يشوفه في صفحة المتابعة',
+  'Choose file': 'اختاري ملفًا',
+  'No file selected': 'لم يتم اختيار أي ملف',
+  'Remove file': 'إزالة الملف',
 };
 
 const I18nContext = createContext({
