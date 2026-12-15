@@ -19,6 +19,9 @@ export default function MyComplaints() {
   const [file, setFile] = useState(null);
   const [error, setError] = useState('');
   const [code, setCode] = useState('');
+  // Who the complaint in `code` was addressed to, so the confirmation card names
+  // the right reader: the dean's inbox or that doctor's dashboard.
+  const [sentTo, setSentTo] = useState('dean');
   const [busy, setBusy] = useState(false);
 
   const load = () => api('/complaints/mine').then((r) => setList(r.data)).catch(() => {});
@@ -36,8 +39,11 @@ export default function MyComplaints() {
     if (form.subject.trim().length < 4) return setError(t('Subject is too short'));
     if (form.body.trim().length < 10) return setError(t('Please describe the issue in at least 10 characters'));
     if (recipient === 'lecturer' && !form.recipientId) return setError(t('Choose the doctor this complaint is for'));
-    if (!anonymous && !window.confirm(t('Your name, email and university ID will be shown to the dean and cannot be taken back. Send it in your name?'))) {
-      return undefined;
+    if (!anonymous) {
+      const confirmText = recipient === 'lecturer'
+        ? t('Your name, email and university ID will be shown to the doctor this complaint is sent to and cannot be taken back. Send it in your name?')
+        : t('Your name, email and university ID will be shown to the dean and cannot be taken back. Send it in your name?');
+      if (!window.confirm(confirmText)) return undefined;
     }
     setBusy(true);
     try {
@@ -52,6 +58,7 @@ export default function MyComplaints() {
       if (file) data.append('evidence', file);
       const res = await api('/complaints', { method: 'POST', formData: data });
       setCode(res.trackingCode);
+      setSentTo(recipient);
       setAnonymous(true);
       setForm({ category: 'grading_unfairness', subject: '', body: '', courseId: '', lecturerId: '', recipientId: '' });
       setRecipient('dean');
@@ -77,7 +84,11 @@ export default function MyComplaints() {
       {code && (
         <div className="card" style={{ marginBottom: 22, borderColor: 'var(--ok)' }}>
           <h3>{t('✅ Complaint submitted — save this code')}</h3>
-          <p style={{ color: 'var(--muted)', margin: '0 0 6px' }}>{t("It is shown once and stored only as a hash. Use it on the tracking page to read the dean's replies.")}</p>
+          <p style={{ color: 'var(--muted)', margin: '0 0 6px' }}>
+            {sentTo === 'lecturer'
+              ? t("It is shown once and stored only as a hash. Use it on the tracking page to read the doctor's replies.")
+              : t("It is shown once and stored only as a hash. Use it on the tracking page to read the dean's replies.")}
+          </p>
           <div className="tracking-code">{code}</div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button
@@ -165,7 +176,9 @@ export default function MyComplaints() {
             <span className="hint">
               {anonymous
                 ? t('Nothing ties this complaint to you. Keep the tracking code to follow it.')
-                : t('The dean will see your name, email and university ID. Your lecturer never does.')}
+                : recipient === 'lecturer'
+                  ? t('The doctor this complaint is sent to will see your name, email and university ID. The dean will not.')
+                  : t('The dean will see your name, email and university ID. The doctor this complaint is about never does.')}
             </span>
           </label>
           <label className="field">
@@ -180,14 +193,18 @@ export default function MyComplaints() {
             )}
             <span className="hint">
               {anonymous
-                ? t('Do not write your name — the dean never sees who filed it.')
-                : t('You chose to file this in your name, so the dean can follow up with you.')}
+                ? recipient === 'lecturer'
+                  ? t('Do not write your name — the doctor never sees who filed it.')
+                  : t('Do not write your name — the dean never sees who filed it.')
+                : recipient === 'lecturer'
+                  ? t('You chose to file this in your name, so the doctor can follow up with you.')
+                  : t('You chose to file this in your name, so the dean can follow up with you.')}
             </span>
           </label>
           <div className="grid cols-2">
             <label className="field">
               <span>{t('Related course (optional)')}</span>
-              <select value={form.courseId} onChange={(e) => setForm((f) => ({ ...f, courseId: e.target.value, lecturerId: '' }))}>
+              <select value={form.courseId} onChange={(e) => setForm((f) => ({ ...f, courseId: e.target.value, lecturerId: '', recipientId: '' }))}>
                 <option value="">—</option>
                 {courses.map((c) => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}
               </select>
