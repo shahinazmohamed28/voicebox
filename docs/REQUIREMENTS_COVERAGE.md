@@ -14,21 +14,6 @@ but incomplete for the wording of the requirement, **missing** = not built.
 | WCAG 2.1 AA contrast + keyboard navigation | partial | aria labels in Layout, StarRating, Toast, Skeleton; visible focus styles | No accessibility audit and no automated a11y test; contrast was chosen by eye, not measured |
 | Interactive analytical dashboard with charts | done | `LecturerDashboard.jsx`, `DeanDashboard.jsx` (recharts: bars, line, pie) | Lecturer: per-criterion bars + semester trend. Dean: by category, per week, top lecturers |
 | Server-side pagination | done | `server/src/routes/dean.js` (page/limit), `feedback.js` (page/limit) | Admin user list is capped at 200 rows, no pagination there |
-
-Audited against the requirements PDF (Web Engineering & Architecture, Level 3) and the code on
-`main` (commit 1cae78a). Status: **done** = implemented and working, **partial** = exists
-but incomplete for the wording of the requirement, **missing** = not built.
-
-## 2.1 Frontend engineering
-
-| Requirement (spec wording) | Status | Where it lives | Note |
-|---|---|---|---|
-| Component-based framework, reusable components, client-side routing | done | React 18 + Vite, `client/src/components/*`, `client/src/App.jsx` | 6 shared components (Layout, ProtectedRoute, StarRating, Stars, Toast, Skeleton) |
-| Protected route guards | done | `client/src/components/ProtectedRoute.jsx`, routes in `App.jsx` | Frontend guard is cosmetic; the API re-checks every role |
-| Responsive at 1440 / 768 / 375 | done | `client/src/styles.css` (`@media` 900px, 600px) | Verified with screenshots at all three widths (`docs/screenshots/`) |
-| WCAG 2.1 AA contrast + keyboard navigation | partial | aria labels in Layout, StarRating, Toast, Skeleton; visible focus styles | No accessibility audit and no automated a11y test; contrast was chosen by eye, not measured |
-| Interactive analytical dashboard with charts | done | `LecturerDashboard.jsx`, `DeanDashboard.jsx` (recharts: bars, line, pie) | Lecturer: per-criterion bars + semester trend. Dean: by category, per week, top lecturers |
-| Server-side pagination | done | `server/src/routes/dean.js` (page/limit), `feedback.js` (page/limit) | Admin user list is capped at 200 rows, no pagination there |
 | Multi-criteria filtering | done | dean: status + category; feedback: course + semester; admin: role | |
 | Real-time form validation | partial | HTML `required`, `maxLength`, live error banners from the API | Validation fires on submit, not per keystroke |
 
@@ -110,3 +95,4 @@ Advanced workflows actually built:
 - Loading and error states, and the 404 page.
 - The dashboards in Arabic (they were shown in English).
 - The anonymity reasoning itself: hashed tracking codes, day-only timestamps, the 5-response minimum for showing results.
+
